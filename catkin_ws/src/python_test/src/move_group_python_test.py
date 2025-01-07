@@ -94,7 +94,7 @@ class MoveGroupPythonInterfaceTutorial(object):
         ## If you are using a different robot, change this value to the name of your robot
         ## arm planning group.
         ## This interface can be used to plan and execute motions:
-        group_name = "gripper"
+        group_name = "arm"
         move_group = moveit_commander.MoveGroupCommander(group_name)
 
         ## Create a `DisplayTrajectory`_ ROS publisher which is used to display
@@ -183,23 +183,33 @@ class MoveGroupPythonInterfaceTutorial(object):
         # reason not to.
         move_group = self.move_group
 
+        current_pose = self.move_group.get_current_pose().pose
+        print("Current pose: ", current_pose)
+
         ## BEGIN_SUB_TUTORIAL plan_to_pose
         ##
         ## Planning to a Pose Goal
         ## ^^^^^^^^^^^^^^^^^^^^^^^
         ## We can plan a motion for this group to a desired pose for the
         ## end-effector:
-        pose_goal = geometry_msgs.msg.Pose()
-        pose_goal.orientation.w = 1.0
-        pose_goal.position.x = 0.4
-        pose_goal.position.y = 0.1
-        pose_goal.position.z = 0.4
+        # pose_goal = geometry_msgs.msg.Pose()
+        # # pose_goal.orientation.w = 1.0
+        # pose_goal.position.x = 0.03
+        # pose_goal.position.y = 0.0
+        # pose_goal.position.z = 0.22
+
+        pose_goal = current_pose
+        pose_goal.position.z += 0.01
 
         move_group.set_pose_target(pose_goal)
+
+        # move_group.plan()
+        # input("============ Press `Enter` to execute")
 
         ## Now, we call the planner to compute the plan and execute it.
         # `go()` returns a boolean indicating whether the planning and execution was successful.
         success = move_group.go(wait=True)
+        print("Success: ", success)
         # Calling `stop()` ensures that there is no residual movement
         move_group.stop()
         # It is always good to clear your targets after planning with poses.
@@ -452,15 +462,11 @@ def main():
         print("----------------------------------------------------------")
         print("Press Ctrl-D to exit at any time")
         print("")
-        input(
-            "============ Press `Enter` to begin the tutorial by setting up the moveit_commander ..."
-        )
+        print("============ Setting up the moveit_commander ...")
         tutorial = MoveGroupPythonInterfaceTutorial()
 
-        input(
-            "============ Press `Enter` to execute a movement using a joint state goal ..."
-        )
-        tutorial.go_to_joint_state()
+        # input("============ Press `Enter` to execute a movement using a joint state goal ...")
+        # tutorial.go_to_joint_state()
 
         input("============ Press `Enter` to execute a movement using a pose goal ...")
         tutorial.go_to_pose_goal()
