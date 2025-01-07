@@ -16,3 +16,41 @@ Default commands find in [tutorial](https://emanual.robotis.com/docs/en/platform
 * Add the chosen TurtleBot3 model (waffle_pi) to enviroment
   * For one Terminal session: `export TURTLEBOT3_MODEL=waffle_pi`
   * Permanent: Add `export TURTLEBOT3_MODEL=waffle_pi` to `.bashrc` in home directory
+
+# Run
+
+Run roscore
+
+```bash
+roscore
+```
+
+Bringup on **SBC**
+
+```bash
+roslaunch turtlebot3_bringup turtlebot3_robot.launch
+```
+
+Bringup on Remote PC
+
+```bash
+roslaunch turtlebot3_manipulation_bringup turtlebot3_manipulation_bringup.launch
+```
+
+Run move_group Node
+
+```bash
+roslaunch turtlebot3_manipulation_moveit_config move_group.launch
+```
+
+Run RViz
+
+```bash
+roslaunch turtlebot3_manipulation_moveit_config moveit_rviz.launch
+```
+
+Run python script
+
+```bash
+rosrun python_test move_group_python_test.py
+```
