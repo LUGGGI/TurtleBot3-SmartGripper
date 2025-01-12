@@ -1,0 +1,17 @@
+# some simple aliases
+alias sb='source ~/.bashrc'
+
+source /opt/ros/humble/setup.bash
+source ~/turtlebot3_ws/install/setup.bash
+source /usr/share/gazebo/setup.sh
+
+export ROS_DOMAIN_ID=30 #TURTLEBOT3
+
+# export TURTLEBOT3_MODEL=turtlebot3_manipulation
+export TURTLEBOT3_MODEL=waffle_pi
+
+# fix, without rviz doesn't have planing library
+ export LC_NUMERIC="en_US.UTF-8"
+
+# source custom workspace
+source ~/TurtleBot/ros2_ws/install/setup.bash
