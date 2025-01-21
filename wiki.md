@@ -16,3 +16,7 @@ Default commands find in [tutorial](https://emanual.robotis.com/docs/en/platform
 * Add the chosen TurtleBot3 model (waffle_pi) to enviroment
   * For one Terminal session: `export TURTLEBOT3_MODEL=waffle_pi`
   * Permanent: Add `export TURTLEBOT3_MODEL=waffle_pi` to `.bashrc` in home directory
+
+## Camera
+
+[Tutorial](https://www.youtube.com/watch?v=va7o7wzhEE4)

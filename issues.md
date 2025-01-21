@@ -14,6 +14,21 @@
 | ------------------------------------------------------------------------------- | ------------------------------------------ |
 | Wenn starting gazebo error:<br />turtlebot3 Service %s/spawn_entity unavailable | run:<br />`. /usr/share/gazebo/setup.sh` |
 
+#### autorun bringup on boot
+
+create `~/setup.bash` with enviroment variables
+
+```
+sudo apt install ros-humble-robot-upstart
+ros2 run robot_upstart install --job ros-bringup --setup ~/setup.bash --symlink turtlebot3_manipulation_bringup/launch/hardware.launch.py
+```
+
+create symbolic link to `base.launch.py`
+
+`sudo ln -s ~/turtlebot3_ws/src/turtlebot3_manipulation/turtlebot3_manipulation_bringup/launch/base.launch.py /etc/ros/humble/ros-bringup.d/`
+
+[http://docs.ros.org/en/jade/api/robot_upstart/html/install.html]()
+
 ### Install of SBC
 
 Might be broken, scroll down for humble setup: [https://emanual.robotis.com/docs/en/platform/turtlebot3/sbc_setup/#sbc-setup](https://emanual.robotis.com/docs/en/platform/turtlebot3/sbc_setup/#sbc-setup)
@@ -30,7 +45,7 @@ PasswordAuthentication yes
 ```
 
 or in Raspberry Pi imager settings
-
+<!--
 ```
 sudo apt install software-properties-common;
 sudo add-apt-repository universe;
@@ -79,6 +94,31 @@ wget https://github.com/ROBOTIS-GIT/OpenCR-Binaries/raw/master/turtlebot3/ROS2/l
 cd ./opencr_update && ./update.sh $OPENCR_PORT $OPENCR_MODEL.opencr && cd ~
 ```
 
+sudo apt install ros-humble-cartographer
+sudo apt install ros-humble-cartographer-ros
+sudo apt install ros-humble-navigation2
+sudo apt install ros-humble-nav2-bringup
+
+mkdir -p ~/turtlebot3_ws/src
+cd ~/turtlebot3_ws/src/
+git clone -b humble https://github.com/ROBOTIS-GIT/DynamixelSDK.git
+git clone -b humble https://github.com/ROBOTIS-GIT/turtlebot3_msgs.git
+git clone -b humble https://github.com/ROBOTIS-GIT/turtlebot3.git
+sudo apt install python3-colcon-common-extensions
+cd ~/turtlebot3_ws
+colcon build --symlink-install
+echo 'source ~/turtlebot3_ws/install/setup.bash' >> ~/.bashrc
+source ~/.bashrc
+
+cd ~/turtlebot3_ws/src/ && git clone -b humble https://github.com/ROBOTIS-GIT/turtlebot3_manipulation.git; cd ~
+cd ~/turtlebot3_ws && colcon build --symlink-install; cd~
+-->
 # VMWare Config
 
 Network has to be in bridge mode
+
+# Commands
+
+```
+ssh ubuntu@ubuntu sudo -S ./shutdown.sh
+```
