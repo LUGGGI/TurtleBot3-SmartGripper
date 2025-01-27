@@ -1,6 +1,9 @@
 # some simple aliases
 alias sb='source ~/.bashrc'
 
+# source colon argcomplete for ROS2
+source /usr/share/colcon_argcomplete/hook/colcon-argcomplete.bash
+
 source /opt/ros/humble/setup.bash
 source ~/turtlebot3_ws/install/setup.bash
 source /usr/share/gazebo/setup.sh
