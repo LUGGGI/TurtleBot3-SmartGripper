@@ -25,9 +25,11 @@ using std::placeholders::_1;
 
 
 
-class MinimalPublisher : public rclcpp::Node {
+class MinimalPublisher : public rclcpp::Node 
+{
     public:
-        MinimalPublisher(): Node("minimal_publisher"), count_(0){
+        MinimalPublisher(): Node("minimal_publisher"), count_(0)
+        {
             // publisher_ = this->create_publisher<sensor_msgs::msg::PointCloud2>("laser_pointcloud", 10);
             //*****************subscriber for simulation (gazebo):
 
@@ -46,7 +48,8 @@ class MinimalPublisher : public rclcpp::Node {
 
 
     private:
-        void scanCallback (const sensor_msgs::msg::LaserScan::SharedPtr scan_in) {
+        void scanCallback (const sensor_msgs::msg::LaserScan::SharedPtr scan_in) 
+        {
 
             // clock_ =  this->get_clock();
             // tf2_ros::Buffer buffer_(clock_);
@@ -205,7 +208,8 @@ class MinimalPublisher : public rclcpp::Node {
 
 };
 
-int main(int argc, char * argv[]){
+int main(int argc, char * argv[])
+{
     rclcpp::init(argc, argv);
     rclcpp::spin(std::make_shared<MinimalPublisher>());
     rclcpp::shutdown();
