@@ -31,6 +31,9 @@ For 90° min z=0.04
 #include <moveit_msgs/msg/constraints.hpp>
 // using moveit::planning_interface::MoveGroupInterface;
 
+// offset between position of connection of arm to robot and origin of coordinate system
+#define ORIGIN_OFFSET_X 0.08
+
 class ArmControl : public rclcpp::Node
 {
     public:
@@ -52,8 +55,9 @@ class ArmControl : public rclcpp::Node
         void create_move_group_interface() 
         {
             move_group_interface = std::make_shared<moveit::planning_interface::MoveGroupInterface>(this->rclcpp::Node::shared_from_this(), "arm");
+            move_group_interface->startStateMonitor();
             // set orientation tolerance
-            move_group_interface->setGoalOrientationTolerance(0.01);
+            move_group_interface->setGoalOrientationTolerance(0.002);
 
             move_group_interface->setPlanningTime(10);
             move_group_interface->setNumPlanningAttempts(10);
@@ -66,58 +70,31 @@ class ArmControl : public rclcpp::Node
 
         void goal_pose_callback(const geometry_msgs::msg::Pose::SharedPtr goal_pose) 
         {
+            RCLCPP_ERROR(this->get_logger(), "Received new goal pose!");
 
-            // if (goal_pose.get()->position.y != 0) {
-            //     // calculate the yaw by using arc tan(x/y)
-            //     goal_pose.get()->orientation.z = atan2(goal_pose.get()->position.x, goal_pose.get()->position.y);
-            // }
+            auto current_pose = get_current_pose();
+
+            if (goal_pose.get()->orientation.w == 1) {
+                // calculate the yaw by using arc tan(x/y)
+                goal_pose.get()->orientation.z = atan2(goal_pose.get()->position.y, goal_pose.get()->position.x + goal_pose.get()->orientation.z);
+
+                // get Quaternion from rpy positions
+                tf2::Quaternion q;
+                q.setRPY(
+                    goal_pose.get()->orientation.x,
+                    goal_pose.get()->orientation.y,
+                    goal_pose.get()->orientation.z);
+                q.normalize();
+                goal_pose.get()->orientation = tf2::toMsg(q);
+            }
+
+            move_group_interface->setPoseTarget(*goal_pose);
+
             
-            // tf2::Quaternion q;
-            // q.setRPY(
-            //     goal_pose.get()->orientation.x,
-            //     goal_pose.get()->orientation.y,
-            //     yaw);
-            // q.normalize();
-
-            // if (goal_pose.get()->orientation.w == 0 || goal_pose.get()->position.y != 0){
-            //     goal_pose.get()->orientation = tf2::toMsg(q);
-            // }
-
-            
-            // // print the goal pose with orientation
-            // RCLCPP_WARN(this->get_logger(), "Received goal x=%.3f, y=%.3f, z=%.3f, ox=%.3f, oy=%.3f, oz=%.3f, ow=%.3f", 
-            //     goal_pose.get()->position.x, goal_pose.get()->position.y, goal_pose.get()->position.z, 
-            //     goal_pose.get()->orientation.x, goal_pose.get()->orientation.y, goal_pose.get()->orientation.z, goal_pose.get()->orientation.w);
-            
-
-            // Set the target pose
-            // move_group_interface->setPoseTarget(*goal_pose);
-            
-
-            // set orientation constraints
-            moveit_msgs::msg::OrientationConstraint orientation_constraint;
-            orientation_constraint.header.frame_id = move_group_interface->getPoseReferenceFrame();
-            orientation_constraint.link_name = move_group_interface->getEndEffectorLink();
-
-            orientation_constraint.orientation = move_group_interface->getCurrentPose().pose.orientation;
-            orientation_constraint.absolute_x_axis_tolerance = 0.4;
-            orientation_constraint.absolute_y_axis_tolerance = 0.4;
-            orientation_constraint.absolute_z_axis_tolerance = 0.4;
-            orientation_constraint.weight = 1.0;
-
-            moveit_msgs::msg::Constraints orientation_constraints;
-            orientation_constraints.orientation_constraints.emplace_back(orientation_constraint);
-
-            move_group_interface->setPathConstraints(orientation_constraints);
-            
-            move_group_interface->setPositionTarget(goal_pose.get()->position.x, goal_pose.get()->position.y, goal_pose.get()->position.z);
-
-            // if (goal_pose.get()->orientation.w != -1) {
-            //     move_group_interface->setRPYTarget(goal_pose.get()->orientation.x, goal_pose.get()->orientation.y, goal_pose.get()->orientation.z);
-            // }
+ 
             // print the target pose
             geometry_msgs::msg::PoseStamped pose = move_group_interface->getPoseTarget();
-            RCLCPP_WARN(this->get_logger(), "Target pose: x=%.3f, y=%.3f, z=%.3f, ox=%.3f, oy=%.3f, oz=%.3f, ow=%.3f", 
+            RCLCPP_WARN(this->get_logger(), "Target pose: x=%.3f, y=%.3f, z=%.3f,\n ox=%.3f, oy=%.3f, oz=%.3f, ow=%.3f", 
                 pose.pose.position.x, pose.pose.position.y, pose.pose.position.z, 
                 pose.pose.orientation.x, pose.pose.orientation.y, pose.pose.orientation.z, pose.pose.orientation.w);
 
@@ -141,24 +118,26 @@ class ArmControl : public rclcpp::Node
                     else if (input == 'c') {
                         ask_for_execution = false;
                     }
+                    
                 }
                 move_group_interface->execute(plan);
             } else {
                 RCLCPP_ERROR(this->get_logger(), "Planing failed!");
             }
-            sleep(3);
-            get_current_pose();
+            
         }
 
         /// return current pose and print it
         geometry_msgs::msg::PoseStamped get_current_pose() {
             // ignore the first
-            move_group_interface->getCurrentPose();
+            move_group_interface->startStateMonitor();
 
             geometry_msgs::msg::PoseStamped current_pose = move_group_interface->getCurrentPose();
-            RCLCPP_WARN(this->get_logger(), "Current pose: x=%.3f, y=%.3f, z=%.3f, ox=%.3f, oy=%.3f, oz=%.3f, ow=%.3f", 
+            auto current_rpy = move_group_interface->getCurrentRPY();
+
+            RCLCPP_WARN(this->get_logger(), "Current pose: x=%.3f, y=%.3f, z=%.3f,\n ox=%.3f, oy=%.3f, oz=%.3f, ow=%.3f,\n r=%.3f, p=%.3f, y=%.3f", 
                 current_pose.pose.position.x, current_pose.pose.position.y, current_pose.pose.position.z, 
-                current_pose.pose.orientation.x, current_pose.pose.orientation.y, current_pose.pose.orientation.z, current_pose.pose.orientation.w);
+                current_pose.pose.orientation.x, current_pose.pose.orientation.y, current_pose.pose.orientation.z, current_pose.pose.orientation.w, current_rpy[0], current_rpy[1], current_rpy[2]);
             return current_pose;
         }
 
