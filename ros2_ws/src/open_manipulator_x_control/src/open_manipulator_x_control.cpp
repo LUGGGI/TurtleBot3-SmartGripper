@@ -1,23 +1,29 @@
 /**
  * This node subscribes to the goal_pose topic and moves the OpenManipulator-X to the desired pose.
  * 
+ * Moveit core needs to be running: ros2 launch turtlebot3_manipulation_moveit_config moveit_core.launch.py
+ * 
  * Publish to goal_pose with:
  * ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{position: {x: 0.166, y: 0.0, z: 0.06}, orientation: {x: 0.0, y: 0.68, z: 0.0, w: 0.733}}" 
- * by setting w to 0 the orientation will be calculated from x=roll, y=pitch, z=yaw
+ * by setting w to 1 the orientation will be calculated from x=roll, y=pitch, z=yaw
  */
 
 /*
 Max forward postion:
 ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{position: {x: 0.28, y: 0.0, z: 0.25}, orientation: {y: 0, w: 0}}" 
-ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{position: {x: 0.29, y: 0.0, z: 0.19}, orientation: {y: 0.15, w: 0}}" 
+ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{orientation: {y: 0.15}, position: {x: 0.29, y: 0.0, z: 0.19}}" 
+
+Max side position:
+ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{orientation: {y: 0.15}, position: {x: 0.25, y: 0.15, z: 0.
+19}}"
 
 Home position:
 ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{position: {x: 0.06, y: 0.0, z: 0.25}, orientation: {y: 0.15, w: 0}}" 
 
+Shutdown position:
+ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{orientation: {y: 0}, position: {x: 0.06, y: 0, z: 0.23}}"
 
-for yaw of 45° min tolerance=0.17
 
-For 90° min z=0.04
 */
 #include <iostream>
 
@@ -76,7 +82,7 @@ class ArmControl : public rclcpp::Node
 
             if (goal_pose.get()->orientation.w == 1) {
                 // calculate the yaw by using arc tan(x/y)
-                goal_pose.get()->orientation.z = atan2(goal_pose.get()->position.y, goal_pose.get()->position.x + goal_pose.get()->orientation.z);
+                goal_pose.get()->orientation.z = atan2(goal_pose.get()->position.y, goal_pose.get()->position.x + ORIGIN_OFFSET_X);
 
                 // get Quaternion from rpy positions
                 tf2::Quaternion q;
