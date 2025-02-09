@@ -14,11 +14,10 @@ ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{position: 
 ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{orientation: {y: 0.15}, position: {x: 0.29, y: 0.0, z: 0.19}}" 
 
 Max side position:
-ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{orientation: {y: 0.15}, position: {x: 0.25, y: 0.15, z: 0.
-19}}"
+ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{orientation: {y: 0.15}, position: {x: 0.25, y: 0.15, z: 0.19}}"
 
 Home position:
-ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{position: {x: 0.06, y: 0.0, z: 0.25}, orientation: {y: 0.15, w: 0}}" 
+ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{orientation: {y: 0.15}, position: {x: 0.06, y: 0.0, z: 0.25}}" 
 
 Shutdown position:
 ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{orientation: {y: 0}, position: {x: 0.06, y: 0, z: 0.23}}"

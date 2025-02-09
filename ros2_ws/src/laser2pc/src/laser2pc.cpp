@@ -1,15 +1,9 @@
-#include <iostream>
-#include <iomanip>
-#include <chrono>
-#include <functional>
-#include <memory>
-#include <utility>
-#include <cmath>
+#include <vector>
 
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/laser_scan.hpp"
-#include "sensor_msgs/msg/point_cloud.hpp"
 #include "laser_geometry/laser_geometry.hpp"
+// #include "sensor_msgs/msg/point_cloud.hpp"
 // #include "tf2_ros/transform_broadcaster.h"
 // #include "tf2_ros/transform_listener.h"
 // #include "tf2_ros/buffer.h"
@@ -18,11 +12,16 @@
 using namespace std::chrono_literals;
 using std::placeholders::_1;
 
-#define PRODUCT_CHECK_BUFFER_SIZE 8
+#define MAX_PRODUCT_DETECTION_DISTANCE_X 0.5
+#define MAX_PRODUCT_DETECTION_DISTANCE_Y 0.2
 #define PRODUCT_CHECK_THRESHOLD_OUTSIDE 0.1
-#define PRODUCT_CHECK_THRESHOLD_INSIDE 0.03
-#define PRODUCT_SIZE 2
-
+#define PRODUCT_CHECK_THRESHOLD_INSIDE 0.02
+#define MIN_PRODUCT_SIZE 2
+#define MAX_PRODUCT_SIZE 8
+#define ANGLE_THRESHOLD 55 * M_PI / 180
+// TODO: replace with transform from base_link to laser
+#define X_OFFSET -0.024
+#define Y_OFFSET -0.01
 
 
 class MinimalPublisher : public rclcpp::Node 
@@ -43,13 +42,21 @@ class MinimalPublisher : public rclcpp::Node
                 rclcpp::QoS(rclcpp::SystemDefaultsQoS()), 
                 std::bind(&MinimalPublisher::scanCallback, 
                 this, _1));
-
+            RCLCPP_INFO(this->get_logger(), "Minimal Publisher Started!");
         }
 
 
     private:
         void scanCallback (const sensor_msgs::msg::LaserScan::SharedPtr scan_in) 
         {
+            
+            // sensor_msgs::msg::PointCloud2 cloud;
+
+            // // project the laser scan to a point cloud
+            // projector_.transformLaserScanToPointCloud("laser", *scan_in, cloud, buffer_);
+
+            // cloud.data.
+
 
             // clock_ =  this->get_clock();
             // tf2_ros::Buffer buffer_(clock_);
@@ -65,122 +72,117 @@ class MinimalPublisher : public rclcpp::Node
             //    //RCLCPP_INFO(this->get_logger(), "waiting");
             //    rate.sleep();
             //}
-            double const angle_min = scan_in->angle_min;
-            double const angle_increment = scan_in->angle_increment;
+            float const angle_min = scan_in->angle_min;
+            float const angle_max = scan_in->angle_max;
+            float const angle_increment = scan_in->angle_increment;
 
             RCLCPP_DEBUG(this->get_logger(), "angle_min: %f;", angle_min);
+            RCLCPP_DEBUG(this->get_logger(), "angle_max: %f;", angle_max);
             RCLCPP_DEBUG(this->get_logger(), "angle_increment: %f;", angle_increment);
 
+            std::vector<float> x_coordinates;
+            std::vector<float> y_coordinates;
 
-            double check_for_product[2][PRODUCT_CHECK_BUFFER_SIZE] = {};
+            std::vector<float> x_coordinates_begin;
+            std::vector<float> y_coordinates_begin;
+
+            int valid_points_count = 0;
             
 
-            int check_for_product_index = 1;
-
-            for (size_t i1=0; i1<scan_in->ranges.size()+PRODUCT_CHECK_BUFFER_SIZE && i1 < 20; i1++) {
-                int i = i1;
-                if (i1 >= scan_in->ranges.size()) {
-                    i = i1 - scan_in->ranges.size();
-                }
-                    
+            // copy the coordinates of the laser scan into a vector
+            for (size_t i=0; i<scan_in->ranges.size(); ++i) {
                 // skip nan values
                 if (std::isnan(scan_in->ranges[i])){
                     continue;
                 }
-
-                double angle = angle_min + i*angle_increment;
-
-                double x = scan_in->ranges[i]*cos(angle);
-                double y = scan_in->ranges[i]*sin(angle);
-                RCLCPP_DEBUG(this->get_logger(), "point: %3d: angle: %.4f, coord:  %.4f, %.4f;", i, angle, x, y);
-
-                check_for_product[0][check_for_product_index] = x;
-                check_for_product[1][check_for_product_index] = y;
-
-                int found_first_edge_at = 0;
-                int found_second_edge_at = 0;
-
-                // print check_for_product
-                for (int i=0; i<2; i++) {
-                    for (int j=0; j<PRODUCT_CHECK_BUFFER_SIZE; j++) {
-                        RCLCPP_DEBUG(this->get_logger(), "    check_for_product[%d][%d]: %.4f", i, j, check_for_product[i][j]);
-                    }
+                if (angle_min + i*angle_increment < ANGLE_THRESHOLD) {
+                    // copy the first 35° into a separate vector
+                    x_coordinates_begin.push_back(scan_in->ranges[i]*cos(angle_min + i*angle_increment) + X_OFFSET);
+                    y_coordinates_begin.push_back(scan_in->ranges[i]*sin(angle_min + i*angle_increment) + Y_OFFSET);
                 }
+                else if (angle_min + i*angle_increment > angle_max - ANGLE_THRESHOLD) {
+                    // copy the last 35° into the begining of the vector
+                    x_coordinates.push_back(scan_in->ranges[i]*cos(angle_min + i*angle_increment) + X_OFFSET);
+                    y_coordinates.push_back(scan_in->ranges[i]*sin(angle_min + i*angle_increment) + Y_OFFSET);
+                }
+                ++valid_points_count;
+            }
+            // copy the coordinates first 35° to the end of the vector, this way the product can be detected in the middle (between first and last values)
+            x_coordinates.insert(x_coordinates.end(), x_coordinates_begin.begin(), x_coordinates_begin.end());
+            y_coordinates.insert(y_coordinates.end(), y_coordinates_begin.begin(), y_coordinates_begin.end());
+            
+            // print the coordinates
+            for (size_t i=0; i<x_coordinates.size(); i++) {
+                if (i < x_coordinates.size()-x_coordinates_begin.size()) {
+                    RCLCPP_DEBUG(this->get_logger(), "x[%3ld](%2ld): %.4f, %.4f", 
+                        valid_points_count-(x_coordinates.size()-x_coordinates_begin.size())+i, i, x_coordinates[i], y_coordinates[i]);
+                }
+                else {
+                    RCLCPP_DEBUG(this->get_logger(), "x[%3ld](%2ld): %.4f, %.4f",
+                        i-(x_coordinates.size()-x_coordinates_begin.size()), i, x_coordinates[i], y_coordinates[i]);
+                }
+            }
 
-                for (int j=1; j<PRODUCT_CHECK_BUFFER_SIZE; j++) {
-                    // skip if value is still the initial value 0
-                    if (check_for_product[0][j] == 0) continue;
 
-                    // check for edge by seeing if the current point is closer than the previous point including a threshold
-                    if (check_for_product[0][j] < check_for_product[0][j-1] - PRODUCT_CHECK_THRESHOLD_OUTSIDE) {
-                        found_first_edge_at = j;
-                        RCLCPP_INFO(this->get_logger(), "Found first edge at point %3d [%d]: (%.4f > %.4f)", i, j, check_for_product[0][j-1], check_for_product[0][j]);
+            for (size_t i=0; i<x_coordinates.size()-MAX_PRODUCT_SIZE; i++) {
+                
+                // check for edge by seeing if the next point is closer than the current point including a threshold
+                if (
+                    x_coordinates[i+1] > MAX_PRODUCT_DETECTION_DISTANCE_X || 
+                    abs(y_coordinates[i+1]) > MAX_PRODUCT_DETECTION_DISTANCE_Y ||
+                    !(x_coordinates[i+1] < x_coordinates[i] - PRODUCT_CHECK_THRESHOLD_OUTSIDE)) {
+                    continue;
+                }
+                RCLCPP_DEBUG(this->get_logger(), "Found first edge at point %3ld: (%.4f > %.4f)", i+1, x_coordinates[i], x_coordinates[i+1]);
 
-                        // increment the index for check_for_product
-                        ++check_for_product_index;
-                        continue;
-                    }
-                    if (found_first_edge_at && j <= found_first_edge_at+PRODUCT_SIZE) {
-                        // check if the edge is part of a product by checking if the next points are within the threshold
-                        RCLCPP_INFO(this->get_logger(), "Checking for continued product at point %3d", i);
-                        if (check_for_product[0][j] > check_for_product[0][j-1] + PRODUCT_CHECK_THRESHOLD_INSIDE || check_for_product[0][j] < check_for_product[0][j-1] - PRODUCT_CHECK_THRESHOLD_INSIDE) {
-                            // detected edge was not a product
-                            RCLCPP_INFO(this->get_logger(), "Edge was not a product");
-
-                            // reset the check_for_product_index
-                            check_for_product_index = 0;
-
+                // check if the next points are within the threshold to be part of the product
+                int found_second_edge_at = -1;
+                for (size_t j=1; j<MAX_PRODUCT_SIZE; j++) {
+                    if (x_coordinates[i+1+j] > x_coordinates[i+1] + PRODUCT_CHECK_THRESHOLD_INSIDE) {
+                        // to reduce wrong detections also check if the next point is further away to not be part of a product
+                        if (found_second_edge_at == (int) j-1) {
+                            // the previous point was a valid edge
                             break;
                         }
-
+                        // found a point thats further away than the point of the first edge pluse a threshold
+                        RCLCPP_DEBUG(this->get_logger(), "Found second edge at point %3ld: (%.4f < %.4f)", i+1+j, x_coordinates[i+1], x_coordinates[i+1+j]);
+                        found_second_edge_at = j;
                     }
-                    // check for edge by seeing if the current point is further than the previous point plus a threshold
-                    else if (found_first_edge_at) {
-                        RCLCPP_INFO(this->get_logger(), "Checking for second edge at point %3d", i);
-                        if (check_for_product[0][j] > check_for_product[0][j-1] + PRODUCT_CHECK_THRESHOLD_OUTSIDE) {
-                            // detected product
-                            found_second_edge_at = j-1;
-
-                            // reset the check_for_product_index
-                            check_for_product_index = 0;
-
-                            break;
-                        }                        
+                    else if (x_coordinates[i+1+j] < x_coordinates[i+1] - PRODUCT_CHECK_THRESHOLD_INSIDE) {
+                        // found a point thats closer than the point of the first edge minus a threshold
+                        // This means the first edge was not a product
+                        RCLCPP_DEBUG(this->get_logger(), "Found even closer edge at %3ld: (%.4f > %.4f)", i+1+j, x_coordinates[i+1], x_coordinates[i+1+j]);
+                        break;
                     }
+                    
+                }
+                if (found_second_edge_at == -1) {
+                    // no second edge was found
+                    RCLCPP_DEBUG(this->get_logger(), "No second edge found");
+                    continue;
+                }
 
-                    if (found_first_edge_at && j == PRODUCT_CHECK_BUFFER_SIZE-1) {
-                        // increment the index for check_for_product
-                        ++check_for_product_index;
-                    }
-                    if (!found_first_edge_at) {
-                        // set the index for check_for_product to 1
-                        check_for_product_index = 1;
-                        check_for_product[0][0] = check_for_product[0][1];
-                        check_for_product[1][0] = check_for_product[1][1];
+                // check if enough points are within the threshold to be part of the product
+                if (found_second_edge_at < MIN_PRODUCT_SIZE) {
+                    // not enough points were found
+                    RCLCPP_DEBUG(this->get_logger(), "Not enough points found");
+                    continue;
+                }
+
+                // calculate the x position of front of the product (smallest x value)
+                double front_x = 10.0;
+                for (int j=0; j<=found_second_edge_at; j++) {
+                    if (x_coordinates[i+1+j] < front_x) {
+                        front_x = x_coordinates[i+1+j];
                     }
                 }
 
-                if (found_second_edge_at) {
+                // calculate the y position of the product center
+                double center_y = (y_coordinates[i+1] + y_coordinates[i+found_second_edge_at]) / 2;
+                RCLCPP_WARN(this->get_logger(), "Product detected at point: %.4f, %.4f; between y (%.4f, %.4f)", front_x, center_y, y_coordinates[i+1], y_coordinates[i+found_second_edge_at]);
 
-                    // calculate the x position of front of the product (smallest x value)
-                    double front_x = 0.0;
-                    for (int k=found_first_edge_at; k<=found_second_edge_at; k++) {
-                        if (check_for_product[0][k] < front_x) {
-                            front_x = check_for_product[0][k];
-                        }
-                    }
-
-                    // calculate the y position of the product center
-                    double center_y = (check_for_product[1][found_first_edge_at] + check_for_product[1][found_second_edge_at]) / 2;
-
-                    RCLCPP_INFO(this->get_logger(), "Product detected at point: %.4f, %.4f", front_x, center_y);
-
-                    for (int i=0; i<2; i++) {
-                        for (int j=0; j<PRODUCT_CHECK_BUFFER_SIZE; j++) {
-                            check_for_product[i][j] = 0;
-                        }
-                    }
-                }
+                // skip the points that are part of the product
+                i += found_second_edge_at;
 
             }
 
@@ -196,14 +198,16 @@ class MinimalPublisher : public rclcpp::Node
             // publisher_->publish(cloud);
         }
 
-        rclcpp::TimerBase::SharedPtr timer_;
-        rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr publisher_;
+        // rclcpp::TimerBase::SharedPtr timer_;
+        // rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr publisher_;
         rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr subscription_;
-        laser_geometry::LaserProjection projector_;
+        // laser_geometry::LaserProjection projector_;
         // std::shared_ptr<tf2_ros::Buffer> buffer_;
         // std::shared_ptr<tf2_ros::TransformListener> listener_;
         size_t count_;
-        rclcpp::Clock::SharedPtr clock_;
+        // rclcpp::Clock::SharedPtr clock_;
+        // // create transform listener
+        // tf2_ros::Buffer buffer_{clock_};
     
 
 };
