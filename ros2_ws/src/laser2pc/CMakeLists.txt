@@ -9,7 +9,6 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
-find_package(laser_geometry REQUIRED)
 
 add_executable(laser2pc src/laser2pc.cpp)
 target_include_directories(laser2pc PUBLIC
@@ -20,7 +19,6 @@ ament_target_dependencies(
   laser2pc
   "rclcpp"
   "sensor_msgs"
-  "laser_geometry"
 )
 
 install(TARGETS laser2pc
