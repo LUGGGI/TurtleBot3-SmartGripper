@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.8)
-project(laser2pc)
+project(scan2position)
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
@@ -10,18 +10,18 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
 
-add_executable(laser2pc src/laser2pc.cpp)
-target_include_directories(laser2pc PUBLIC
+add_executable(scan2position src/scan2position.cpp)
+target_include_directories(scan2position PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
-target_compile_features(laser2pc PUBLIC c_std_99 cxx_std_17)  # Require C99 and C++17
+target_compile_features(scan2position PUBLIC c_std_99 cxx_std_17)  # Require C99 and C++17
 ament_target_dependencies(
-  laser2pc
+  scan2position
   "rclcpp"
   "sensor_msgs"
 )
 
-install(TARGETS laser2pc
+install(TARGETS scan2position
   DESTINATION lib/${PROJECT_NAME})
 
 if(BUILD_TESTING)
