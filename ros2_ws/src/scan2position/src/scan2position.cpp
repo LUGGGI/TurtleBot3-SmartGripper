@@ -1,7 +1,16 @@
+#include <memory>
 #include <vector>
+#include <array>
+#include <fstream>
 
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/laser_scan.hpp"
+#include "geometry_msgs/msg/point.hpp"
+
+#include "behaviortree_cpp/behavior_tree.h"
+#include "behaviortree_cpp/bt_factory.h"
+#include "behaviortree_cpp/xml_parsing.h"
+#include "behaviortree_ros2/bt_topic_pub_node.hpp"
 
 #define MAX_PRODUCT_DETECTION_DISTANCE_X 0.5
 #define MAX_PRODUCT_DETECTION_DISTANCE_Y 0.2
@@ -16,11 +25,12 @@
 
 #define PRODUCT_DIAMETER 0.025
 
-
+/// @brief Scan2Position, this class will record the positions of the detected products
+/// \param number_of_samples (size_t) the number of samples to record before shutting down
 class Scan2Position : public rclcpp::Node 
 {
     public:
-        Scan2Position(): Node("scan_2_position")
+        Scan2Position(size_t number_of_samples): Node("scan_2_position"), number_of_samples_(number_of_samples) 
         {
             // subscribe to the scan topic
             subscription_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
@@ -28,8 +38,33 @@ class Scan2Position : public rclcpp::Node
                 rclcpp::QoS(rclcpp::SystemDefaultsQoS()), 
                 std::bind(&Scan2Position::scanCallback, 
                 this, std::placeholders::_1));
+
+            spin_future = spin_promise.get_future();
             RCLCPP_INFO(this->get_logger(), "Scan2Position Started!");
         }
+        ~Scan2Position() {
+            RCLCPP_INFO(this->get_logger(), "Scan2Position Shutting down!");
+        }
+
+        /// return the x_positions of the detected product
+        std::vector<float> getXPositions() {
+            return x_positions;
+        }
+        /// return the y_positions of the detected product
+        std::vector<float> getYPositions() {
+            return y_positions;
+        }
+        
+        /// create a point message from the x and y position
+        geometry_msgs::msg::Point createPoint(float x, float y) {
+            geometry_msgs::msg::Point point;
+            point.x = x;
+            point.y = y;
+            point.z = 0;
+            return point;
+        }
+
+        std::future<void> spin_future;
 
 
     private:
@@ -77,16 +112,16 @@ class Scan2Position : public rclcpp::Node
             y_coordinates.insert(y_coordinates.end(), y_coordinates_begin.begin(), y_coordinates_begin.end());
             
             // print the coordinates
-            for (size_t i=0; i<x_coordinates.size(); i++) {
-                if (i < x_coordinates.size()-x_coordinates_begin.size()) {
-                    RCLCPP_DEBUG(this->get_logger(), "x[%3ld](%2ld): %.4f, %.4f", 
-                        valid_points_count-(x_coordinates.size()-x_coordinates_begin.size())+i, i, x_coordinates[i], y_coordinates[i]);
-                }
-                else {
-                    RCLCPP_DEBUG(this->get_logger(), "x[%3ld](%2ld): %.4f, %.4f",
-                        i-(x_coordinates.size()-x_coordinates_begin.size()), i, x_coordinates[i], y_coordinates[i]);
-                }
-            }
+            // for (size_t i=0; i<x_coordinates.size(); i++) {
+            //     if (i < x_coordinates.size()-x_coordinates_begin.size()) {
+            //         RCLCPP_DEBUG(this->get_logger(), "x[%3ld](%2ld): %.4f, %.4f", 
+            //             valid_points_count-(x_coordinates.size()-x_coordinates_begin.size())+i, i, x_coordinates[i], y_coordinates[i]);
+            //     }
+            //     else {
+            //         RCLCPP_DEBUG(this->get_logger(), "x[%3ld](%2ld): %.4f, %.4f",
+            //             i-(x_coordinates.size()-x_coordinates_begin.size()), i, x_coordinates[i], y_coordinates[i]);
+            //     }
+            // }
 
 
             for (size_t i=0; i<x_coordinates.size()-MAX_PRODUCT_DETECTION_POINTS; i++) {
@@ -147,23 +182,145 @@ class Scan2Position : public rclcpp::Node
                 // calculate the y position of the product center
                 float position_y = (y_coordinates[i+1] + y_coordinates[i+found_second_edge_at]) / 2;
 
-
+                x_positions.push_back(position_x);
+                y_positions.push_back(position_y);
                 RCLCPP_INFO(this->get_logger(), "Product detected at point: %.4f, %.4f; between y (%.4f, %.4f)", position_x, position_y, y_coordinates[i+1], y_coordinates[i+found_second_edge_at]);
 
                 // skip the points that are part of the product
                 i += found_second_edge_at;
 
             }
+            if (x_positions.size() == number_of_samples_) {
+                // stop this node
+                spin_promise.set_value();
+            }
         }
 
         rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr subscription_;
+        size_t number_of_samples_;
+        std::vector<float> x_positions;
+        std::vector<float> y_positions;
+        std::promise<void> spin_promise;
     
 };
+
+/// @brief Scan2PositionBTNode, this class will record the positions of the detected products and return the median position
+class Scan2PositionBTNode : public BT::SyncActionNode
+{
+    public:
+        Scan2PositionBTNode(const std::string& name, const BT::NodeConfiguration& config)
+            : BT::SyncActionNode(name, config)
+        {
+        }
+
+        static BT::PortsList providedPorts()
+        {
+            return {
+                BT::InputPort<size_t>("number_of_samples", "The number of samples to process before returning their median"),
+                BT::OutputPort<geometry_msgs::msg::Point>("point", "The median position of the detected products")
+            };
+        }
+
+        BT::NodeStatus tick() override
+        {
+            BT::Expected<size_t> number_of_samples = getInput<size_t>("number_of_samples");
+            if (!number_of_samples) {
+                throw BT::RuntimeError("missing required input [number_of_samples]: ", number_of_samples.error());
+            }
+
+            // if node is not spinning, start spinning
+            if (node_ == nullptr) {
+                // rclcpp::init(0, nullptr);
+                node_ = std::make_shared<Scan2Position>(number_of_samples.value());
+                rclcpp::spin_until_future_complete(node_, node_->spin_future);
+            }
+            
+            if (node_->getXPositions().size() < number_of_samples.value()) {
+                return BT::NodeStatus::RUNNING;
+            }
+            
+            // calculate the median of the positions
+            std::vector<float> x_positions = node_->getXPositions();
+            std::vector<float> y_positions = node_->getYPositions();
+            
+            std::sort(x_positions.begin(), x_positions.end());
+            std::sort(y_positions.begin(), y_positions.end());
+
+            // TODO: ignore outliers
+            
+            
+            float median_x = x_positions[x_positions.size() / 2];
+            float median_y = y_positions[y_positions.size() / 2];
+            
+            RCLCPP_INFO(node_->get_logger(), "Median position: %.4f, %.4f", median_x, median_y);
+            
+            geometry_msgs::msg::Point point = node_->createPoint(median_x, median_y);
+            setOutput<geometry_msgs::msg::Point>("point", point);
+            
+            node_.reset();
+            return BT::NodeStatus::SUCCESS;
+        }
+
+    private:
+        std::shared_ptr<Scan2Position> node_;
+};
+
+
+/// @brief PublishPointBTNode, this class will publish a point, given as a input, to a topic
+class PublishPointBTNode : public BT::RosTopicPubNode<geometry_msgs::msg::Point>
+{
+    public:
+        PublishPointBTNode(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
+            : BT::RosTopicPubNode<geometry_msgs::msg::Point>(name, config, params)
+        {
+        }
+
+        static BT::PortsList providedPorts()
+        {
+            return {
+                BT::InputPort<geometry_msgs::msg::Point>("point", "The point to publish")
+            };
+        }
+
+        bool setMessage(geometry_msgs::msg::Point& msg) override
+        {
+            BT::Expected<geometry_msgs::msg::Point> point = getInput<geometry_msgs::msg::Point>("point");
+            if (!point) {
+                throw BT::RuntimeError("missing required input [point]: ", point.error());
+            }
+            msg = point.value();
+            RCLCPP_DEBUG(node_->get_logger(), "Publishing point: %.4f, %.4f", msg.x, msg.y);
+            return true;
+        }
+};
+
 
 int main(int argc, char * argv[])
 {
     rclcpp::init(argc, argv);
-    rclcpp::spin(std::make_shared<Scan2Position>());
-    rclcpp::shutdown();
+
+    // run without behavior tree
+    // rclcpp::spin(std::make_shared<Scan2Position>(10));
+
+
+    BT::BehaviorTreeFactory factory;
+
+    factory.registerNodeType<Scan2PositionBTNode>("Scan2Position");
+    // register RosTopicPubNode
+    auto publish_point_node = rclcpp::Node::make_shared("PublishPoint");
+    BT::RosNodeParams ros_node_params(publish_point_node, "/product_position");
+    factory.registerNodeType<PublishPointBTNode>("PublishPoint", ros_node_params);
+
+    // create TreeNode model for Groot and save to file
+    // std::ofstream file("/home/ros/TurtleBot/ros2_ws/src/scan2position/src/bt_node_models.xml");
+    // file << BT::writeTreeNodesModelXML(factory);
+    // file.close();
+
+
+    factory.registerBehaviorTreeFromFile("/home/ros/TurtleBot/ros2_ws/src/behavior_trees/my_tree.xml");
+    auto tree = factory.createTree("MainTree");
+
+    tree.tickWhileRunning();
+
     return 0;
 }

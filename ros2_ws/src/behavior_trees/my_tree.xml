@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root BTCPP_format="4">
+  <BehaviorTree ID="MainTree">
+    <Repeat num_cycles="100">
+      <Sequence name="root_sequence">
+        <Scan2Position point="{position}"
+                       number_of_samples="10"/>
+        <PublishPoint point="{position}"/>
+      </Sequence>
+    </Repeat>
+  </BehaviorTree>
+
+  <!-- Description of Node Models (used by Groot) -->
+  <TreeNodesModel>
+    <Condition ID="PublishPoint">
+      <input_port name="point"
+                  type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point to publish</input_port>
+    </Condition>
+    <Action ID="Scan2Position">
+      <output_port name="point"
+                   type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The median position of the detected products</output_port>
+      <input_port name="number_of_samples"
+                  type="unsigned long">The number of samples to process before returning their median</input_port>
+    </Action>
+  </TreeNodesModel>
+
+</root>

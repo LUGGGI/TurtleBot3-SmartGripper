@@ -9,6 +9,9 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(behaviortree_cpp REQUIRED)
+find_package(behaviortree_ros2 REQUIRED)
 
 add_executable(scan2position src/scan2position.cpp)
 target_include_directories(scan2position PUBLIC
@@ -19,6 +22,9 @@ ament_target_dependencies(
   scan2position
   "rclcpp"
   "sensor_msgs"
+  "geometry_msgs"
+  "behaviortree_cpp"
+  "behaviortree_ros2"
 )
 
 install(TARGETS scan2position

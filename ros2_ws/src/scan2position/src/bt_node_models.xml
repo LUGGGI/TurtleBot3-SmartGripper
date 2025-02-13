@@ -1,0 +1,8 @@
+<root BTCPP_format="4">
+    <TreeNodesModel>
+        <Action ID="Scan2Position">
+            <output_port name="point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The median position of the detected products</output_port>
+            <input_port name="number_of_samples" type="unsigned long">The number of samples to process before returning their median</input_port>
+        </Action>
+    </TreeNodesModel>
+</root>
