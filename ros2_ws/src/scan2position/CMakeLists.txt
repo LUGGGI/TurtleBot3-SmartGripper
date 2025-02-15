@@ -13,20 +13,37 @@ find_package(geometry_msgs REQUIRED)
 find_package(behaviortree_cpp REQUIRED)
 find_package(behaviortree_ros2 REQUIRED)
 
+set(THIS_PACKAGE_INCLUDE_DEPENDS
+  rclcpp
+  sensor_msgs
+  geometry_msgs
+  behaviortree_cpp
+  behaviortree_ros2
+)
+
+# create a plugin
+add_library(scan2position_dyn SHARED src/scan2position.cpp )
+target_compile_definitions(scan2position_dyn PRIVATE  BT_PLUGIN_EXPORT )
+ament_target_dependencies(scan2position_dyn ${THIS_PACKAGE_INCLUDE_DEPENDS})
+
+
+# create an executable
 add_executable(scan2position src/scan2position.cpp)
 target_include_directories(scan2position PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
 target_compile_features(scan2position PUBLIC c_std_99 cxx_std_17)  # Require C99 and C++17
-ament_target_dependencies(
-  scan2position
-  "rclcpp"
-  "sensor_msgs"
-  "geometry_msgs"
-  "behaviortree_cpp"
-  "behaviortree_ros2"
+ament_target_dependencies(scan2position ${THIS_PACKAGE_INCLUDE_DEPENDS})
+
+# install plugin for other packages to load
+install(TARGETS
+  scan2position_dyn
+  LIBRARY DESTINATION share/${PROJECT_NAME}/bt_plugins
+  ARCHIVE DESTINATION share/${PROJECT_NAME}/bt_plugins
+  RUNTIME DESTINATION share/${PROJECT_NAME}/bt_plugins
 )
 
+# install executable
 install(TARGETS scan2position
   DESTINATION lib/${PROJECT_NAME})
 
