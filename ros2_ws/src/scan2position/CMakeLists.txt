@@ -21,14 +21,22 @@ set(THIS_PACKAGE_INCLUDE_DEPENDS
   behaviortree_ros2
 )
 
-# create a plugin
-add_library(scan2position_dyn SHARED src/scan2position.cpp )
-target_compile_definitions(scan2position_dyn PRIVATE  BT_PLUGIN_EXPORT )
-ament_target_dependencies(scan2position_dyn ${THIS_PACKAGE_INCLUDE_DEPENDS})
+# create the plugins
+add_library(scan2position_plugin SHARED src/scan2position.cpp )
+target_compile_definitions(scan2position_plugin PRIVATE  BT_PLUGIN_EXPORT )
+ament_target_dependencies(scan2position_plugin ${THIS_PACKAGE_INCLUDE_DEPENDS})
+
+add_library(bt_publish_point_node_plugin SHARED src/bt_publish_point_node.cpp )
+target_compile_definitions(bt_publish_point_node_plugin PRIVATE  BT_PLUGIN_EXPORT )
+ament_target_dependencies(
+  bt_publish_point_node_plugin 
+  "geometry_msgs"
+  "behaviortree_ros2"
+)
 
 
 # create an executable
-add_executable(scan2position src/scan2position.cpp)
+add_executable(scan2position src/scan2position.cpp src/bt_publish_point_node.cpp)
 target_include_directories(scan2position PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
@@ -37,7 +45,8 @@ ament_target_dependencies(scan2position ${THIS_PACKAGE_INCLUDE_DEPENDS})
 
 # install plugin for other packages to load
 install(TARGETS
-  scan2position_dyn
+  scan2position_plugin
+  bt_publish_point_node_plugin
   LIBRARY DESTINATION share/${PROJECT_NAME}/bt_plugins
   ARCHIVE DESTINATION share/${PROJECT_NAME}/bt_plugins
   RUNTIME DESTINATION share/${PROJECT_NAME}/bt_plugins

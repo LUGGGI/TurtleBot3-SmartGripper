@@ -10,8 +10,8 @@
 #include "behaviortree_cpp/behavior_tree.h"
 #include "behaviortree_cpp/bt_factory.h"
 #include "behaviortree_cpp/xml_parsing.h"
-#include "behaviortree_ros2/bt_topic_pub_node.hpp"
-#include "behaviortree_ros2/plugins.hpp"
+
+#include "../include/scan2position/bt_publish_point_node.hpp"
 
 #define MAX_PRODUCT_DETECTION_DISTANCE_X 0.5
 #define MAX_PRODUCT_DETECTION_DISTANCE_Y 0.2
@@ -41,11 +41,11 @@ class Scan2Position : public rclcpp::Node
                 this, std::placeholders::_1));
 
             spin_future = spin_promise.get_future();
-            RCLCPP_INFO(this->get_logger(), "Scan2Position Started!");
+            RCLCPP_DEBUG(this->get_logger(), "Scan2Position Started!");
         }
-        ~Scan2Position() {
-            RCLCPP_INFO(this->get_logger(), "Scan2Position Shutting down!");
-        }
+        // ~Scan2Position() {
+        //     RCLCPP_INFO(this->get_logger(), "Scan2Position Shutting down!");
+        // }
 
         /// return the x_positions of the detected product
         std::vector<float> getXPositions() {
@@ -266,44 +266,10 @@ class Scan2PositionBTNode : public BT::SyncActionNode
         std::shared_ptr<Scan2Position> node_;
 };
 
-
-/// @brief PublishPointBTNode, this class will publish a point, given as a input, to a topic
-class PublishPointBTNode : public BT::RosTopicPubNode<geometry_msgs::msg::Point>
-{
-    public:
-        PublishPointBTNode(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
-            : BT::RosTopicPubNode<geometry_msgs::msg::Point>(name, config, params)
-        {
-        }
-
-        static BT::PortsList providedPorts()
-        {
-            return {
-                BT::InputPort<geometry_msgs::msg::Point>("point", "The point to publish"),
-                BT::InputPort<std::string>("topic_name", "The topic to publish to")
-            };
-        }
-
-        bool setMessage(geometry_msgs::msg::Point& msg) override
-        {
-            BT::Expected<geometry_msgs::msg::Point> point = getInput<geometry_msgs::msg::Point>("point");
-            if (!point) {
-                throw BT::RuntimeError("missing required input [point]: ", point.error());
-            }
-            msg = point.value();
-            RCLCPP_DEBUG(node_->get_logger(), "Publishing point: %.4f, %.4f", msg.x, msg.y);
-            return true;
-        }
-};
-
 // create plugin that can be loaded at run-time
 BT_REGISTER_NODES(factory)
 {
     factory.registerNodeType<Scan2PositionBTNode>("Scan2Position");
-}
-BT_REGISTER_ROS_NODES(factory, params)
-{
-    factory.registerNodeType<PublishPointBTNode>("PublishPoint", params);
 }
 
 
@@ -323,7 +289,7 @@ int main(int argc, char * argv[])
     // register RosTopicPubNode
     auto publish_point_node = rclcpp::Node::make_shared("PublishPoint");
     BT::RosNodeParams ros_node_params(publish_point_node);
-    factory.registerNodeType<PublishPointBTNode>("PublishPoint", ros_node_params);
+    factory.registerNodeType<BTPublishPointNode>("PublishPoint", ros_node_params);
 
     // create TreeNode model for Groot and save to file
     std::ofstream file("/home/ros/TurtleBot/ros2_ws/src/scan2position/src/bt_node_models.xml");

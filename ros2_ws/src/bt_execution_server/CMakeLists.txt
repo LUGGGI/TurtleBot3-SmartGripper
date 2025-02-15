@@ -7,6 +7,7 @@ endif()
 
 # find dependencies
 find_package(ament_cmake REQUIRED)
+find_package(ament_index_cpp REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(behaviortree_cpp REQUIRED)
 find_package(behaviortree_ros2 REQUIRED)
@@ -18,6 +19,7 @@ target_include_directories(bt_execution_server PUBLIC
 target_compile_features(bt_execution_server PUBLIC c_std_99 cxx_std_17)  # Require C99 and C++17
 ament_target_dependencies(
   bt_execution_server
+  "ament_index_cpp"
   "rclcpp"
   "behaviortree_cpp"
   "behaviortree_ros2"
