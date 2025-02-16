@@ -9,15 +9,15 @@ class BTPublishPointNode : public BT::RosTopicPubNode<geometry_msgs::msg::Point>
 {
     public:
         BTPublishPointNode(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
-              : BT::RosTopicPubNode<geometry_msgs::msg::Point>(name, config, params)
+            : BT::RosTopicPubNode<geometry_msgs::msg::Point>(name, config, params)
         {
         }
 
         static BT::PortsList providedPorts()
         {
             return {
-                BT::InputPort<geometry_msgs::msg::Point>("point", "The point to publish"),
-                BT::InputPort<std::string>("topic_name", "The topic to publish to")
+                BT::InputPort<std::string>("topic_name", "The topic to publish to"),
+                BT::InputPort<geometry_msgs::msg::Point>("point", "The point to publish")
             };
         }
 

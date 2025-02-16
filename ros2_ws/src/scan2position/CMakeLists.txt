@@ -5,15 +5,7 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
-# find dependencies
-find_package(ament_cmake REQUIRED)
-find_package(rclcpp REQUIRED)
-find_package(sensor_msgs REQUIRED)
-find_package(geometry_msgs REQUIRED)
-find_package(behaviortree_cpp REQUIRED)
-find_package(behaviortree_ros2 REQUIRED)
-
-set(THIS_PACKAGE_INCLUDE_DEPENDS
+set(dependencies
   rclcpp
   sensor_msgs
   geometry_msgs
@@ -21,10 +13,17 @@ set(THIS_PACKAGE_INCLUDE_DEPENDS
   behaviortree_ros2
 )
 
+# find dependencies
+find_package(ament_cmake REQUIRED)
+foreach( dep ${dependencies} )
+  find_package( ${dep} REQUIRED )
+endforeach()
+
+
 # create the plugins
 add_library(scan2position_plugin SHARED src/scan2position.cpp )
 target_compile_definitions(scan2position_plugin PRIVATE  BT_PLUGIN_EXPORT )
-ament_target_dependencies(scan2position_plugin ${THIS_PACKAGE_INCLUDE_DEPENDS})
+ament_target_dependencies(scan2position_plugin ${dependencies})
 
 add_library(bt_publish_point_node_plugin SHARED src/bt_publish_point_node.cpp )
 target_compile_definitions(bt_publish_point_node_plugin PRIVATE  BT_PLUGIN_EXPORT )
@@ -41,7 +40,7 @@ target_include_directories(scan2position PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
 target_compile_features(scan2position PUBLIC c_std_99 cxx_std_17)  # Require C99 and C++17
-ament_target_dependencies(scan2position ${THIS_PACKAGE_INCLUDE_DEPENDS})
+ament_target_dependencies(scan2position ${dependencies})
 
 # install plugin for other packages to load
 install(TARGETS

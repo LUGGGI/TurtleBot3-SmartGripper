@@ -57,11 +57,11 @@ class Scan2Position : public rclcpp::Node
         }
         
         /// create a point message from the x and y position
-        geometry_msgs::msg::Point createPoint(float x, float y) {
+        geometry_msgs::msg::Point createPoint(float x, float y, float z) {
             geometry_msgs::msg::Point point;
             point.x = x;
             point.y = y;
-            point.z = 0;
+            point.z = z;
             return point;
         }
 
@@ -218,6 +218,7 @@ class Scan2PositionBTNode : public BT::SyncActionNode
         {
             return {
                 BT::InputPort<size_t>("number_of_samples", "The number of samples to process before returning their median"),
+                BT::InputPort<float>("detection_height", "The value of z where the products are detected"),
                 BT::OutputPort<geometry_msgs::msg::Point>("point", "The median position of the detected products")
             };
         }
@@ -252,13 +253,16 @@ class Scan2PositionBTNode : public BT::SyncActionNode
             
             float median_x = x_positions[x_positions.size() / 2];
             float median_y = y_positions[y_positions.size() / 2];
+            BT::Expected<float> detection_height = getInput<float>("detection_height");
+            if (!detection_height) {
+                throw BT::RuntimeError("missing required input [detection_height]: ", detection_height.error());
+            }
             
-            RCLCPP_INFO(node_->get_logger(), "Median position: %.4f, %.4f", median_x, median_y);
+            RCLCPP_INFO(node_->get_logger(), "Median position: %.4f, %.4f, %.4f", median_x, median_y, detection_height.value());
             
-            geometry_msgs::msg::Point point = node_->createPoint(median_x, median_y);
+            geometry_msgs::msg::Point point = node_->createPoint(median_x, median_y, detection_height.value());
             setOutput<geometry_msgs::msg::Point>("point", point);
             
-            node_.reset();
             return BT::NodeStatus::SUCCESS;
         }
 
@@ -292,12 +296,12 @@ int main(int argc, char * argv[])
     factory.registerNodeType<BTPublishPointNode>("PublishPoint", ros_node_params);
 
     // create TreeNode model for Groot and save to file
-    std::ofstream file("/home/ros/TurtleBot/ros2_ws/src/scan2position/src/bt_node_models.xml");
+    std::ofstream file("/home/ros/TurtleBot/ros2_ws/src/scan2position/src/bt_scan2position_models.xml");
     file << BT::writeTreeNodesModelXML(factory);
     file.close();
 
 
-    factory.registerBehaviorTreeFromFile("/home/ros/TurtleBot/ros2_ws/src/behavior_trees/my_tree.xml");
+    factory.registerBehaviorTreeFromFile("/home/ros/TurtleBot/ros2_ws/src/behavior_trees/scan2position_tree.xml");
     auto tree = factory.createTree("MainTree");
 
     tree.tickWhileRunning();

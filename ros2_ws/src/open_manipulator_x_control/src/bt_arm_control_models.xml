@@ -1,0 +1,11 @@
+<root BTCPP_format="4">
+    <TreeNodesModel>
+        <Action ID="ArmControl">
+            <input_port name="goal_point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to move the arm to</input_port>
+        </Action>
+        <Condition ID="SubscribePoint">
+            <output_port name="point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was received from the topic</output_port>
+            <input_port name="topic_name" type="std::string">The topic to subscribe to</input_port>
+        </Condition>
+    </TreeNodesModel>
+</root>

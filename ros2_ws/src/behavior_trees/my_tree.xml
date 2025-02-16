@@ -1,30 +1,51 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <root BTCPP_format="4">
   <BehaviorTree ID="MainTree">
-    <Repeat num_cycles="100">
-      <Sequence name="root_sequence">
-        <Scan2Position point="{position}"
-                       number_of_samples="10"/>
-        <PublishPoint topic_name="/product_position"
-                      point="{position}"/>
-      </Sequence>
-    </Repeat>
+    <Sequence name="root_sequence">
+      <Scan2Position point="{position}"
+                     detection_height="0.19"
+                     number_of_samples="10"/>
+      <RetryUntilSuccessful num_attempts="20">
+        <Parallel failure_count="1"
+                  success_count="2">
+          <PublishPoint point="{position}"
+                        topic_name="/product_position"/>
+          <Delay delay_msec="100">
+            <SubscribePoint point="{position}"
+                            topic_name="/product_position"/>
+          </Delay>
+        </Parallel>
+      </RetryUntilSuccessful>
+      <ArmControl goal_point="{position}"/>
+    </Sequence>
   </BehaviorTree>
 
   <!-- Description of Node Models (used by Groot) -->
   <TreeNodesModel>
+    <Action ID="ArmControl">
+      <input_port name="goal_point"
+                  type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to move the arm to</input_port>
+    </Action>
     <Condition ID="PublishPoint">
-      <input_port name="topic_name"
-                  type="std::string">The topic to publish to</input_port>
       <input_port name="point"
                   type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point to publish</input_port>
+      <input_port name="topic_name"
+                  type="std::string">The topic to publish to</input_port>
     </Condition>
     <Action ID="Scan2Position">
       <output_port name="point"
                    type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The median position of the detected products</output_port>
+      <input_port name="detection_height"
+                  type="float">The value of z where the products are detected</input_port>
       <input_port name="number_of_samples"
                   type="unsigned long">The number of samples to process before returning their median</input_port>
     </Action>
+    <Condition ID="SubscribePoint">
+      <output_port name="point"
+                   type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was received from the topic</output_port>
+      <input_port name="topic_name"
+                  type="std::string">The topic to subscribe to</input_port>
+    </Condition>
   </TreeNodesModel>
 
 </root>

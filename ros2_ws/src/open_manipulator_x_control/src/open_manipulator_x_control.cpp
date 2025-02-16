@@ -24,82 +24,95 @@ ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{orientatio
 
 
 */
+#include <memory>
 #include <iostream>
+#include <fstream>
 
 #include <rclcpp/rclcpp.hpp>
-#include <moveit/move_group_interface/move_group_interface.h>
+#include <geometry_msgs/msg/pose.hpp>
+#include <geometry_msgs/msg/point.hpp>
+
 #include <tf2/LinearMath/Quaternion.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
-#include <geometry_msgs/msg/pose.hpp>
 
-#include <moveit_msgs/msg/orientation_constraint.hpp>
-#include <moveit_msgs/msg/constraints.hpp>
-// using moveit::planning_interface::MoveGroupInterface;
+#include <moveit/move_group_interface/move_group_interface.h>
+
+#include "behaviortree_cpp/behavior_tree.h"
+#include "behaviortree_cpp/bt_factory.h"
+#include "behaviortree_cpp/xml_parsing.h"
+
+#include "../include/open_manipulator_x_control/bt_subscribe_point_node.hpp"
 
 // offset between position of connection of arm to robot and origin of coordinate system
 #define ORIGIN_OFFSET_X 0.08
 
-class ArmControl : public rclcpp::Node
+#define STD_PITCH 0.15 //rad
+
+class ArmControl
 {
     public:
-        ArmControl() : Node("arm_control")
+        ArmControl()
         {
+            // create ROS node
+            node_ = std::make_shared<rclcpp::Node>("ArmControl", rclcpp::NodeOptions().automatically_declare_parameters_from_overrides(true));
+
+            RCLCPP_INFO(node_->get_logger(), "Arm Control Node Started!");
+
             // fixes problems with getting pose from the robot
-            this->set_parameter(rclcpp::Parameter("use_sim_time", true));
+            node_->set_parameter(rclcpp::Parameter("use_sim_time", true));
 
-            // subscribe to the goal_pose topic
-            subscription_ = this->create_subscription<geometry_msgs::msg::Pose>(
-                "arm_control/goal_pose", 
-                10, 
-                std::bind(&ArmControl::goal_pose_callback, this, std::placeholders::_1));
-                
-            RCLCPP_INFO(this->get_logger(), "Arm Control Node Started!");
-        }
-
-        /// Initialize the MoveGroupInterface, has to be separate from the constructor to use same Node
-        void create_move_group_interface() 
-        {
-            move_group_interface = std::make_shared<moveit::planning_interface::MoveGroupInterface>(this->rclcpp::Node::shared_from_this(), "arm");
+            move_group_interface = std::make_shared<moveit::planning_interface::MoveGroupInterface>(node_, "arm");
+    
+    
             move_group_interface->startStateMonitor();
             // set orientation tolerance
             move_group_interface->setGoalOrientationTolerance(0.002);
-
+    
             move_group_interface->setPlanningTime(10);
             move_group_interface->setNumPlanningAttempts(10);
-
-
-            
         }
 
-    private:
 
-        void goal_pose_callback(const geometry_msgs::msg::Pose::SharedPtr goal_pose) 
+        /// @brief Move the arm to the desired position
+        /// @param goal_point point to move the arm to
+        /// @return True if the arm was moved to the desired position
+        bool move_arm_to_position(const geometry_msgs::msg::Point goal_point) 
         {
-            RCLCPP_ERROR(this->get_logger(), "Received new goal pose!");
+            RCLCPP_INFO(node_->get_logger(), "Received new goal point: x=%.3f, y=%.3f, z=%.3f", goal_point.x, goal_point.y, goal_point.z);
 
-            auto current_pose = get_current_pose();
+            // auto current_pose = get_current_pose();
 
-            if (goal_pose.get()->orientation.w == 1) {
+            // set the goal pose
+            geometry_msgs::msg::Pose goal_pose;
+            goal_pose.position = goal_point;
+
+            // calculate the yaw by using arc tan(x/y)
+            if (goal_point.y != 0) {
                 // calculate the yaw by using arc tan(x/y)
-                goal_pose.get()->orientation.z = atan2(goal_pose.get()->position.y, goal_pose.get()->position.x + ORIGIN_OFFSET_X);
-
-                // get Quaternion from rpy positions
-                tf2::Quaternion q;
-                q.setRPY(
-                    goal_pose.get()->orientation.x,
-                    goal_pose.get()->orientation.y,
-                    goal_pose.get()->orientation.z);
-                q.normalize();
-                goal_pose.get()->orientation = tf2::toMsg(q);
+                goal_pose.orientation.z = atan2(goal_point.y, goal_point.x + ORIGIN_OFFSET_X);
             }
 
-            move_group_interface->setPoseTarget(*goal_pose);
+            // set pitch to standard pitch 
+            goal_pose.orientation.y = STD_PITCH;
+
+            // get Quaternion from rpy positions
+            tf2::Quaternion q;
+            q.setRPY(
+                goal_pose.orientation.x,
+                goal_pose.orientation.y,
+                goal_pose.orientation.z
+            );
+            q.normalize();
+            goal_pose.orientation = tf2::toMsg(q);
+
+            // set the target pose
+            move_group_interface->setPoseTarget(goal_pose);
 
             
  
             // print the target pose
             geometry_msgs::msg::PoseStamped pose = move_group_interface->getPoseTarget();
-            RCLCPP_WARN(this->get_logger(), "Target pose: x=%.3f, y=%.3f, z=%.3f,\n ox=%.3f, oy=%.3f, oz=%.3f, ow=%.3f", 
+            RCLCPP_WARN(node_->get_logger(), "Target pose: x=%.3f, y=%.3f, z=%.3f,\n ox=%.3f, oy=%.3f, oz=%.3f, ow=%.3f", 
                 pose.pose.position.x, pose.pose.position.y, pose.pose.position.z, 
                 pose.pose.orientation.x, pose.pose.orientation.y, pose.pose.orientation.z, pose.pose.orientation.w);
 
@@ -113,24 +126,27 @@ class ArmControl : public rclcpp::Node
             // Execute the plan
             if(success) {
                 // ask the user to press enter to move the robot
-                if (ask_for_execution) {
-                    RCLCPP_INFO(this->get_logger(), "Press Enter to move the robot or q to abort...     (enter c to never ask again)");
-                    char input = std::cin.get();
-                    if (input == 'q') {
-                        RCLCPP_INFO(this->get_logger(), "Aborted!");
-                        return;
-                    }
-                    else if (input == 'c') {
-                        ask_for_execution = false;
-                    }
-                    
-                }
+                // if (ask_for_execution) {
+                //     RCLCPP_INFO(node_->get_logger(), "Press Enter to move the robot or q to abort...     (enter c to never ask again)");
+                //     char input = std::cin.get();
+                //     if (input == 'q') {
+                //         RCLCPP_INFO(node_->get_logger(), "Aborted!");
+                //         return;
+                //     }
+                //     else if (input == 'c') {
+                //         ask_for_execution = false;
+                //     }
+                // }
                 move_group_interface->execute(plan);
-            } else {
-                RCLCPP_ERROR(this->get_logger(), "Planing failed!");
+                return true;
             }
+
+            RCLCPP_ERROR(node_->get_logger(), "Planing failed!");
+            return false;
             
         }
+
+    private:
 
         /// return current pose and print it
         geometry_msgs::msg::PoseStamped get_current_pose() {
@@ -140,7 +156,7 @@ class ArmControl : public rclcpp::Node
             geometry_msgs::msg::PoseStamped current_pose = move_group_interface->getCurrentPose();
             auto current_rpy = move_group_interface->getCurrentRPY();
 
-            RCLCPP_WARN(this->get_logger(), "Current pose: x=%.3f, y=%.3f, z=%.3f,\n ox=%.3f, oy=%.3f, oz=%.3f, ow=%.3f,\n r=%.3f, p=%.3f, y=%.3f", 
+            RCLCPP_WARN(node_->get_logger(), "Current pose: x=%.3f, y=%.3f, z=%.3f,\n ox=%.3f, oy=%.3f, oz=%.3f, ow=%.3f,\n r=%.3f, p=%.3f, y=%.3f", 
                 current_pose.pose.position.x, current_pose.pose.position.y, current_pose.pose.position.z, 
                 current_pose.pose.orientation.x, current_pose.pose.orientation.y, current_pose.pose.orientation.z, current_pose.pose.orientation.w, current_rpy[0], current_rpy[1], current_rpy[2]);
             return current_pose;
@@ -148,18 +164,84 @@ class ArmControl : public rclcpp::Node
 
         bool ask_for_execution = true;
 
-        rclcpp::Subscription<geometry_msgs::msg::Pose>::SharedPtr subscription_;
+        std::shared_ptr<rclcpp::Node> node_;
         std::shared_ptr<moveit::planning_interface::MoveGroupInterface> move_group_interface;
 };
 
+/// @brief BTArmControlNode, this class will move the OpenManipulator-X to the desired pose
+class BTArmControlNode : public BT::SyncActionNode
+{
+    public:
+        BTArmControlNode(const std::string& name, const BT::NodeConfiguration& config)
+            : BT::SyncActionNode(name, config)
+        {
+        }
+
+        static BT::PortsList providedPorts()
+        {
+            return {
+                BT::InputPort<geometry_msgs::msg::Point>("goal_point", "The goal point to move the arm to")
+            };
+        }
+
+        BT::NodeStatus tick() override
+        {
+            BT::Expected<geometry_msgs::msg::Point> goal_point = getInput<geometry_msgs::msg::Point>("goal_point");
+            if (!goal_point) {
+                throw BT::RuntimeError("missing required input [goal_point]: ", goal_point.error());
+            }
+
+            // if node is not spinning, start spinning
+            if (arm_control == nullptr) {
+                arm_control = std::make_shared<ArmControl>();
+            }
+            
+            // move the arm to the goal point
+            if (arm_control->move_arm_to_position(goal_point.value()) == false) {
+                return BT::NodeStatus::FAILURE;
+            }
+
+
+            return BT::NodeStatus::SUCCESS;
+        }
+    
+    private:
+        std::shared_ptr<ArmControl> arm_control;
+};
+
+// create plugin that can be loaded at run-time
+BT_REGISTER_NODES(factory)
+{
+    factory.registerNodeType<BTArmControlNode>("ArmControl");
+}
+
+
 int main(int argc, char ** argv) 
 {
-    RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Starting Arm Control Node...");
+    // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Starting Arm Control Node...");
+
     rclcpp::init(argc, argv);
-    std::shared_ptr<ArmControl> node = std::make_shared<ArmControl>();
-    node->create_move_group_interface();
-    rclcpp::spin(node);
-    rclcpp::shutdown();
+
+    BT::BehaviorTreeFactory factory;
+
+    
+
+    factory.registerNodeType<BTArmControlNode>("ArmControl");
+    // register RosTopicSubNode
+    auto subscribe_point_node = rclcpp::Node::make_shared("SubscribePoint");
+    BT::RosNodeParams ros_node_params(subscribe_point_node);
+    factory.registerNodeType<BTSubscribePointNode>("SubscribePoint", ros_node_params);
+
+    // create TreeNode model for Groot and save to file
+    std::ofstream file("/home/ros/TurtleBot/ros2_ws/src/open_manipulator_x_control/src/bt_arm_control_models.xml");
+    file << BT::writeTreeNodesModelXML(factory);
+    file.close();
+
+    factory.registerBehaviorTreeFromFile("/home/ros/TurtleBot/ros2_ws/src/behavior_trees/move_arm_tree.xml");
+    auto tree = factory.createTree("MainTree");
+
+
+    tree.tickWhileRunning(std::chrono::milliseconds(1000));
 
     return 0;
 }

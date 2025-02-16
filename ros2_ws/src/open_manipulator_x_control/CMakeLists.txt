@@ -5,22 +5,46 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
+set(dependencies
+  rclcpp
+  geometry_msgs
+  moveit_ros_planning_interface
+  behaviortree_cpp
+  behaviortree_ros2
+)
 # find dependencies
 find_package(ament_cmake REQUIRED)
-find_package(moveit_ros_planning_interface REQUIRED)
-find_package(rclcpp REQUIRED)
-find_package(geometry_msgs REQUIRED)
+foreach( dep ${dependencies} )
+  find_package( ${dep} REQUIRED )
+endforeach()
 
-add_executable(open_manipulator_x_control src/open_manipulator_x_control.cpp)
+# create the plugins
+add_library(open_manipulator_x_control_plugin SHARED src/open_manipulator_x_control.cpp )
+target_compile_definitions(open_manipulator_x_control_plugin PRIVATE  BT_PLUGIN_EXPORT )
+ament_target_dependencies(open_manipulator_x_control_plugin ${dependencies})
+
+add_library(bt_subscribe_point_node_plugin SHARED src/bt_subscribe_point_node.cpp )
+target_compile_definitions(bt_subscribe_point_node_plugin PRIVATE  BT_PLUGIN_EXPORT )
+ament_target_dependencies(
+  bt_subscribe_point_node_plugin 
+  "geometry_msgs"
+  "behaviortree_ros2"
+)
+
+add_executable(open_manipulator_x_control src/open_manipulator_x_control.cpp src/bt_subscribe_point_node.cpp)
 target_include_directories(open_manipulator_x_control PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
 target_compile_features(open_manipulator_x_control PUBLIC c_std_99 cxx_std_17)  # Require C99 and C++17
-ament_target_dependencies(
-  open_manipulator_x_control
-  "moveit_ros_planning_interface"
-  "rclcpp"
-  "geometry_msgs"
+ament_target_dependencies(open_manipulator_x_control ${dependencies})
+
+# install plugin for other packages to load
+install(TARGETS
+  open_manipulator_x_control_plugin
+  bt_subscribe_point_node_plugin
+  LIBRARY DESTINATION share/${PROJECT_NAME}/bt_plugins
+  ARCHIVE DESTINATION share/${PROJECT_NAME}/bt_plugins
+  RUNTIME DESTINATION share/${PROJECT_NAME}/bt_plugins
 )
 
 install(TARGETS open_manipulator_x_control
