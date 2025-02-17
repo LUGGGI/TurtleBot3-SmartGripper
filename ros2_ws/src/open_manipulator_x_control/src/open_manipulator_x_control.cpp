@@ -72,6 +72,17 @@ class ArmControl
             move_group_interface->setNumPlanningAttempts(10);
         }
 
+        /// @brief Move the arm to the home position
+        bool move_arm_to_home() 
+        {
+            geometry_msgs::msg::Point home_point;
+            home_point.x = 0.06;
+            home_point.y = 0.0;
+            home_point.z = 0.21;
+
+            return move_arm_to_position(home_point);
+        }
+
 
         /// @brief Move the arm to the desired position
         /// @param goal_point point to move the arm to
@@ -209,10 +220,204 @@ class BTArmControlNode : public BT::SyncActionNode
         std::shared_ptr<ArmControl> arm_control;
 };
 
+/// @brief BTMoveArmToHomeNode, this class will move the OpenManipulator-X to the home position
+class BTMoveArmToHomeNode : public BT::SyncActionNode
+{
+    public:
+        BTMoveArmToHomeNode(const std::string& name)
+            : BT::SyncActionNode(name, {})
+        {
+        }
+
+        BT::NodeStatus tick() override
+        {
+            // if node is not spinning, start spinning
+            if (arm_control == nullptr) {
+                arm_control = std::make_shared<ArmControl>();
+            }
+            
+            // move the arm to the home position
+            if (arm_control->move_arm_to_home() == false) {
+                return BT::NodeStatus::FAILURE;
+            }
+
+            return BT::NodeStatus::SUCCESS;
+        }
+    
+    private:
+        std::shared_ptr<ArmControl> arm_control;
+};
+
+/// @brief GripperControl, this class will open and close the gripper
+class GripperControl
+{
+    public:
+        GripperControl()
+        {
+            // create ROS node
+            node_ = std::make_shared<rclcpp::Node>("GripperControl", rclcpp::NodeOptions().automatically_declare_parameters_from_overrides(true));
+
+            RCLCPP_INFO(node_->get_logger(), "Gripper Control Node Started!");
+
+            move_group_interface = std::make_shared<moveit::planning_interface::MoveGroupInterface>(node_, "gripper");
+
+        }
+
+        /// @brief open the gripper
+        /// @return True if the gripper was opened, false for failed planing request
+        bool open_gripper() 
+        {
+            return set_gripper_to("open");
+        }
+
+        /// @brief close the gripper
+        /// @return True if the gripper was closed, false for failed planing request
+        bool close_gripper() 
+        {
+            return set_gripper_to("close");
+        }
+
+    private:
+
+        /// @brief set the gripper to the desired target
+        bool set_gripper_to(const std::string& target) 
+        {
+            // set the target pose
+            move_group_interface->setNamedTarget(target);
+
+            // Create a plan to that target pose
+            auto [success, plan] = [this]{
+                moveit::planning_interface::MoveGroupInterface::Plan msg;
+                auto const ok = static_cast<bool>(move_group_interface->plan(msg));
+                return std::make_pair(ok, msg);
+            }();
+
+            // Execute the plan
+            if(success) {
+                move_group_interface->execute(plan);
+                return true;
+            }
+
+            RCLCPP_ERROR(node_->get_logger(), "Planing failed!");
+            return false;
+        }
+
+        std::shared_ptr<rclcpp::Node> node_;
+        std::shared_ptr<moveit::planning_interface::MoveGroupInterface> move_group_interface;
+};
+
+/// @brief BTGripperOpenNode, this class will open the gripper
+class BTGripperOpenNode : public BT::SyncActionNode
+{
+    public:
+        BTGripperOpenNode(const std::string& name)
+            : BT::SyncActionNode(name, {})
+        {
+        }
+
+        BT::NodeStatus tick() override
+        {
+            // if node is not spinning, start spinning
+            if (gripper_control == nullptr) {
+                gripper_control = std::make_shared<GripperControl>();
+            }
+            
+            // open the gripper
+            if (gripper_control->open_gripper() == false) {
+                return BT::NodeStatus::FAILURE;
+            }
+
+            return BT::NodeStatus::SUCCESS;
+        }
+    
+    private:
+        std::shared_ptr<GripperControl> gripper_control;
+};
+
+/// @brief BTCreatePointNode, this class will create a point message
+class BTCreatePointNode : public BT::SyncActionNode
+{
+    public:
+        BTCreatePointNode(const std::string& name, const BT::NodeConfiguration& config)
+            : BT::SyncActionNode(name, config)
+        {
+        }
+
+        static BT::PortsList providedPorts()
+        {
+            return {
+                BT::InputPort<float>("x", "The x position of the point"),
+                BT::InputPort<float>("y", "The y position of the point"),
+                BT::InputPort<float>("z", "The z position of the point"),
+                BT::OutputPort<geometry_msgs::msg::Point>("point", "The point that was created")
+            };
+        }
+
+        BT::NodeStatus tick() override
+        {
+            BT::Expected<float> x = getInput<float>("x");
+            if (!x) {
+                throw BT::RuntimeError("missing required input [x]: ", x.error());
+            }
+
+            BT::Expected<float> y = getInput<float>("y");
+            if (!y) {
+                throw BT::RuntimeError("missing required input [y]: ", y.error());
+            }
+
+            BT::Expected<float> z = getInput<float>("z");
+            if (!z) {
+                throw BT::RuntimeError("missing required input [z]: ", z.error());
+            }
+
+            // create the point
+            geometry_msgs::msg::Point point;
+            point.x = x.value();
+            point.y = y.value();
+            point.z = z.value();
+
+            setOutput<geometry_msgs::msg::Point>("point", point);
+
+            return BT::NodeStatus::SUCCESS;
+        }
+};
+
+/// @brief BTGripperCloseNode, this class will close the gripper
+class BTGripperCloseNode : public BT::SyncActionNode
+{
+    public:
+        BTGripperCloseNode(const std::string& name)
+            : BT::SyncActionNode(name, {})
+        {
+        }
+
+        BT::NodeStatus tick() override
+        {
+            // if node is not spinning, start spinning
+            if (gripper_control == nullptr) {
+                gripper_control = std::make_shared<GripperControl>();
+            }
+            
+            // close the gripper
+            if (gripper_control->close_gripper() == false) {
+                return BT::NodeStatus::FAILURE;
+            }
+
+            return BT::NodeStatus::SUCCESS;
+        }
+    
+    private:
+        std::shared_ptr<GripperControl> gripper_control;
+};
+
 // create plugin that can be loaded at run-time
 BT_REGISTER_NODES(factory)
 {
     factory.registerNodeType<BTArmControlNode>("ArmControl");
+    factory.registerNodeType<BTMoveArmToHomeNode>("MoveArmToHome");
+    factory.registerNodeType<BTGripperOpenNode>("GripperOpen");
+    factory.registerNodeType<BTGripperCloseNode>("GripperClose");
+    factory.registerNodeType<BTCreatePointNode>("CreatePoint");
 }
 
 
@@ -224,9 +429,11 @@ int main(int argc, char ** argv)
 
     BT::BehaviorTreeFactory factory;
 
-    
-
     factory.registerNodeType<BTArmControlNode>("ArmControl");
+    factory.registerNodeType<BTMoveArmToHomeNode>("MoveArmToHome");
+    factory.registerNodeType<BTGripperOpenNode>("GripperOpen");
+    factory.registerNodeType<BTGripperCloseNode>("GripperClose");
+    factory.registerNodeType<BTCreatePointNode>("CreatePoint");
     // register RosTopicSubNode
     auto subscribe_point_node = rclcpp::Node::make_shared("SubscribePoint");
     BT::RosNodeParams ros_node_params(subscribe_point_node);
@@ -241,7 +448,7 @@ int main(int argc, char ** argv)
     auto tree = factory.createTree("MainTree");
 
 
-    tree.tickWhileRunning(std::chrono::milliseconds(1000));
+    tree.tickWhileRunning();
 
     return 0;
 }

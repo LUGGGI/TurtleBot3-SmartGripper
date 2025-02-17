@@ -3,6 +3,15 @@
         <Action ID="ArmControl">
             <input_port name="goal_point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to move the arm to</input_port>
         </Action>
+        <Action ID="CreatePoint">
+            <output_port name="point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was created</output_port>
+            <input_port name="z" type="float">The z position of the point</input_port>
+            <input_port name="y" type="float">The y position of the point</input_port>
+            <input_port name="x" type="float">The x position of the point</input_port>
+        </Action>
+        <Action ID="GripperClose"/>
+        <Action ID="GripperOpen"/>
+        <Action ID="MoveArmToHome"/>
         <Condition ID="SubscribePoint">
             <output_port name="point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was received from the topic</output_port>
             <input_port name="topic_name" type="std::string">The topic to subscribe to</input_port>

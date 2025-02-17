@@ -1,23 +1,48 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<root BTCPP_format="4">
-  <BehaviorTree ID="MainTree">
+<root BTCPP_format="4"
+      main_tree_to_execute="PickAndPlace">
+  <BehaviorTree ID="PickAndPlace">
     <Sequence name="root_sequence">
-      <Scan2Position point="{position}"
-                     detection_height="0.19"
-                     number_of_samples="10"/>
-      <RetryUntilSuccessful num_attempts="20">
-        <Parallel failure_count="1"
-                  success_count="2">
-          <PublishPoint point="{position}"
-                        topic_name="/product_position"/>
-          <Delay delay_msec="100">
-            <SubscribePoint point="{position}"
-                            topic_name="/product_position"/>
-          </Delay>
-        </Parallel>
-      </RetryUntilSuccessful>
-      <ArmControl goal_point="{position}"/>
+      <Sequence>
+        <MoveArmToHome/>
+        <GripperOpen/>
+      </Sequence>
+      <Sequence>
+        <Scan2Position point="{position}"
+                       detection_height="0.18"
+                       number_of_samples="10"/>
+        <ArmControl goal_point="{position}"/>
+        <GripperClose/>
+        <MoveArmToHome/>
+      </Sequence>
+      <Sequence>
+        <CreatePoint point="{point}"
+                     z="0.19"
+                     y="0.0"
+                     x="0.25"/>
+        <ArmControl goal_point="{point}"/>
+        <GripperOpen/>
+        <MoveArmToHome/>
+      </Sequence>
     </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="PublishReceivePoint">
+    <RetryUntilSuccessful num_attempts="20">
+      <Parallel failure_count="1"
+                success_count="2">
+        <PublishPoint point="{position}"
+                      topic_name="/product_position"/>
+        <Delay delay_msec="100">
+          <SubscribePoint point="{position}"
+                          topic_name="/product_position"/>
+        </Delay>
+      </Parallel>
+    </RetryUntilSuccessful>
+  </BehaviorTree>
+
+  <BehaviorTree ID="TestTree">
+    <GripperClose/>
   </BehaviorTree>
 
   <!-- Description of Node Models (used by Groot) -->
@@ -26,6 +51,19 @@
       <input_port name="goal_point"
                   type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to move the arm to</input_port>
     </Action>
+    <Action ID="CreatePoint">
+      <output_port name="point"
+                   type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was created</output_port>
+      <input_port name="z"
+                  type="float">The z position of the point</input_port>
+      <input_port name="y"
+                  type="float">The y position of the point</input_port>
+      <input_port name="x"
+                  type="float">The x position of the point</input_port>
+    </Action>
+    <Action ID="GripperClose"/>
+    <Action ID="GripperOpen"/>
+    <Action ID="MoveArmToHome"/>
     <Condition ID="PublishPoint">
       <input_port name="point"
                   type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point to publish</input_port>

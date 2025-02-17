@@ -1,6 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <root BTCPP_format="4">
   <BehaviorTree ID="MainTree">
+    <SubTree ID="OpenClose"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="OpenClose">
+    <Sequence>
+      <GripperClose/>
+      <Sleep msec="1000"/>
+      <GripperOpen/>
+      <Sleep msec="1000"/>
+      <GripperOpen/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="ReceiveMove">
     <Sequence name="root_sequence">
       <RetryUntilSuccessful num_attempts="20">
         <Delay delay_msec="1000">
@@ -18,6 +32,8 @@
       <input_port name="goal_point"
                   type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to move the arm to</input_port>
     </Action>
+    <Action ID="GripperClose"/>
+    <Action ID="GripperOpen"/>
     <Condition ID="SubscribePoint">
       <output_port name="point"
                    type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was received from the topic</output_port>

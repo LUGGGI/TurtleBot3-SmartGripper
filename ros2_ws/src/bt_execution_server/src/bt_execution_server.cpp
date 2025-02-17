@@ -37,8 +37,9 @@ int main(int argc, char ** argv)
   factory.registerFromPlugin(arm_control_plugins_path + "libopen_manipulator_x_control_plugin.so");
   
   // register Tree
-  factory.registerBehaviorTreeFromFile(tree_path);
-  auto tree = factory.createTree("MainTree");
+  // factory.registerBehaviorTreeFromFile(tree_path);
+  // auto tree = factory.createTree("MainTree");
+  auto tree = factory.createTreeFromFile(tree_path);
 
   tree.tickWhileRunning();
 
