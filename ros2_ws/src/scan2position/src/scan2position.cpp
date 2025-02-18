@@ -15,7 +15,7 @@
 
 #define MAX_PRODUCT_DETECTION_DISTANCE_X 0.5
 #define MAX_PRODUCT_DETECTION_DISTANCE_Y 0.2
-#define PRODUCT_CHECK_THRESHOLD_OUTSIDE 0.1
+#define PRODUCT_CHECK_THRESHOLD_OUTSIDE 0.05
 #define PRODUCT_CHECK_THRESHOLD_INSIDE 0.02
 #define MIN_PRODUCT_DETECTION_POINTS 2
 #define MAX_PRODUCT_DETECTION_POINTS 8
@@ -26,12 +26,20 @@
 
 #define PRODUCT_DIAMETER 0.025
 
+/// @brief ProductPosition, this class will hold the position of a detected product
+class ProductPosition {
+    public:
+        ProductPosition(float x, float y): x(x), y(y) {}
+        float x;
+        float y;
+};
+
 /// @brief Scan2Position, this class will record the positions of the detected products
 /// \param number_of_samples (size_t) the number of samples to record before shutting down
 class Scan2Position : public rclcpp::Node 
 {
     public:
-        Scan2Position(size_t number_of_samples): Node("scan_2_position"), number_of_samples_(number_of_samples) 
+        Scan2Position(size_t number_of_samples): Node("scan_2_position"), max_number_of_samples_(number_of_samples) 
         {
             // subscribe to the scan topic
             subscription_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
@@ -47,13 +55,9 @@ class Scan2Position : public rclcpp::Node
         //     RCLCPP_INFO(this->get_logger(), "Scan2Position Shutting down!");
         // }
 
-        /// return the x_positions of the detected product
-        std::vector<float> getXPositions() {
-            return x_positions;
-        }
-        /// return the y_positions of the detected product
-        std::vector<float> getYPositions() {
-            return y_positions;
+        /// return products positions
+        std::vector<std::vector<ProductPosition>> getProductsPositions() {
+            return products_positions;
         }
         
         /// create a point message from the x and y position
@@ -86,7 +90,8 @@ class Scan2Position : public rclcpp::Node
 
             std::vector<float> x_coordinates_begin;
             std::vector<float> y_coordinates_begin;
-
+            
+            /// for debug printing purposes
             int valid_points_count = 0;
             
 
@@ -124,10 +129,13 @@ class Scan2Position : public rclcpp::Node
             //     }
             // }
 
-
+            /// number of products detected this callback
+            unsigned int number_of_products_detected = 0;
+            
+            // iterate over the coordinates
             for (size_t i=0; i<x_coordinates.size()-MAX_PRODUCT_DETECTION_POINTS; i++) {
                 
-                // check for edge by seeing if the next point is closer than the current point including a threshold
+                // skip coordinate if it is too far away or if no edge was found
                 if (
                     x_coordinates[i+1] > MAX_PRODUCT_DETECTION_DISTANCE_X || 
                     abs(y_coordinates[i+1]) > MAX_PRODUCT_DETECTION_DISTANCE_Y ||
@@ -139,6 +147,7 @@ class Scan2Position : public rclcpp::Node
                 // check if the next points are within the threshold to be part of the product
                 int found_second_edge_at = -1;
                 for (size_t j=1; j<MAX_PRODUCT_DETECTION_POINTS; j++) {
+                    // check for second edge
                     if (x_coordinates[i+1+j] > x_coordinates[i+1] + PRODUCT_CHECK_THRESHOLD_INSIDE) {
                         // to reduce wrong detections also check if the next point is further away to not be part of a product
                         if (found_second_edge_at == (int) j-1) {
@@ -183,24 +192,29 @@ class Scan2Position : public rclcpp::Node
                 // calculate the y position of the product center
                 float position_y = (y_coordinates[i+1] + y_coordinates[i+found_second_edge_at]) / 2;
 
-                x_positions.push_back(position_x);
-                y_positions.push_back(position_y);
-                RCLCPP_INFO(this->get_logger(), "Product detected at point: %.4f, %.4f; between y (%.4f, %.4f)", position_x, position_y, y_coordinates[i+1], y_coordinates[i+found_second_edge_at]);
+                if (number_of_products_detected >= products_positions.size()) {
+                    products_positions.push_back(std::vector<ProductPosition>());
+                }
+                products_positions[number_of_products_detected].push_back(ProductPosition(position_x, position_y));
+                RCLCPP_INFO(this->get_logger(), "[%ld] Product %d detected at point: %.4f, %.4f; between y (%.4f, %.4f)", current_number_of_samples, number_of_products_detected+1, position_x, position_y, y_coordinates[i+1], y_coordinates[i+found_second_edge_at]);
 
                 // skip the points that are part of the product
-                i += found_second_edge_at;
-
+                i += found_second_edge_at-1;
+                ++number_of_products_detected;
             }
-            if (x_positions.size() == number_of_samples_) {
+            if (current_number_of_samples >= max_number_of_samples_) {
                 // stop this node
                 spin_promise.set_value();
+                return;
             }
+            ++current_number_of_samples;
         }
 
         rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr subscription_;
-        size_t number_of_samples_;
-        std::vector<float> x_positions;
-        std::vector<float> y_positions;
+        size_t max_number_of_samples_;
+        size_t current_number_of_samples = 0;
+
+        std::vector<std::vector<ProductPosition>> products_positions;
         std::promise<void> spin_promise;
     
 };
@@ -219,7 +233,7 @@ class Scan2PositionBTNode : public BT::SyncActionNode
             return {
                 BT::InputPort<size_t>("number_of_samples", "The number of samples to process before returning their median"),
                 BT::InputPort<float>("detection_height", "The value of z where the products are detected"),
-                BT::OutputPort<geometry_msgs::msg::Point>("point", "The median position of the detected products")
+                BT::OutputPort<std::vector<geometry_msgs::msg::Point>>("product_positions", "The median position of the detected products")
             };
         }
 
@@ -237,31 +251,38 @@ class Scan2PositionBTNode : public BT::SyncActionNode
                 rclcpp::spin_until_future_complete(node_, node_->spin_future);
             }
             
-            if (node_->getXPositions().size() < number_of_samples.value()) {
-                return BT::NodeStatus::RUNNING;
-            }
-            
-            // calculate the median of the positions
-            std::vector<float> x_positions = node_->getXPositions();
-            std::vector<float> y_positions = node_->getYPositions();
-            
-            std::sort(x_positions.begin(), x_positions.end());
-            std::sort(y_positions.begin(), y_positions.end());
+            // if (node_->getXPositions().size() < number_of_samples.value()) {
+            //     return BT::NodeStatus::RUNNING;
+            // }
 
-            // TODO: ignore outliers
-            
-            
-            float median_x = x_positions[x_positions.size() / 2];
-            float median_y = y_positions[y_positions.size() / 2];
+            // get the detection height
             BT::Expected<float> detection_height = getInput<float>("detection_height");
             if (!detection_height) {
                 throw BT::RuntimeError("missing required input [detection_height]: ", detection_height.error());
             }
             
-            RCLCPP_INFO(node_->get_logger(), "Median position: %.4f, %.4f, %.4f", median_x, median_y, detection_height.value());
+            // get the positions of the detected products
+            std::vector<std::vector<ProductPosition>> products_positions = node_->getProductsPositions();
             
-            geometry_msgs::msg::Point point = node_->createPoint(median_x, median_y, detection_height.value());
-            setOutput<geometry_msgs::msg::Point>("point", point);
+            std::vector<ProductPosition> median_product_positions;
+            std::vector<geometry_msgs::msg::Point> median_product_points;
+
+            unsigned int product_number = 1;
+            // get the separate product positions
+            for (std::vector<ProductPosition>& product_positions : products_positions) {
+                // sort the positions by x
+                std::sort(product_positions.begin(), product_positions.end(), [](ProductPosition a, ProductPosition b) {
+                    return a.x < b.x;
+                });
+                // get median product position
+                median_product_positions.push_back(product_positions[product_positions.size() / 2]);
+                median_product_points.push_back(node_->createPoint(median_product_positions.back().x, median_product_positions.back().y, detection_height.value()));
+
+                RCLCPP_INFO(node_->get_logger(), "Product %d position: %.4f, %.4f, %.4f", product_number, median_product_positions.back().x, median_product_positions.back().y, detection_height.value());
+                ++product_number;
+            }
+            
+            setOutput<std::vector<geometry_msgs::msg::Point>>("product_positions", median_product_points);
             
             return BT::NodeStatus::SUCCESS;
         }
@@ -292,8 +313,7 @@ int main(int argc, char * argv[])
     factory.registerNodeType<Scan2PositionBTNode>("Scan2Position");
     // register RosTopicPubNode
     auto publish_point_node = rclcpp::Node::make_shared("PublishPoint");
-    BT::RosNodeParams ros_node_params(publish_point_node);
-    factory.registerNodeType<BTPublishPointNode>("PublishPoint", ros_node_params);
+    factory.registerNodeType<BTPublishPointNode>("PublishPoint", BT::RosNodeParams(publish_point_node));
 
     // create TreeNode model for Groot and save to file
     std::ofstream file("/home/ros/TurtleBot/ros2_ws/src/scan2position/src/bt_scan2position_models.xml");
