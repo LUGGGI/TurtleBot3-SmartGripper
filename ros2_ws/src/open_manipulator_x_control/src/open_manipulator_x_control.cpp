@@ -69,7 +69,7 @@ class ArmControl
             move_group_interface->setGoalOrientationTolerance(0.002);
     
             move_group_interface->setPlanningTime(10);
-            move_group_interface->setNumPlanningAttempts(10);
+            // move_group_interface->setNumPlanningAttempts(10);
         }
 
         /// @brief Move the arm to the home position
@@ -334,6 +334,34 @@ class BTGripperOpenNode : public BT::SyncActionNode
         std::shared_ptr<GripperControl> gripper_control;
 };
 
+/// @brief BTGripperCloseNode, this class will close the gripper
+class BTGripperCloseNode : public BT::SyncActionNode
+{
+    public:
+        BTGripperCloseNode(const std::string& name)
+            : BT::SyncActionNode(name, {})
+        {
+        }
+
+        BT::NodeStatus tick() override
+        {
+            // if node is not spinning, start spinning
+            if (gripper_control == nullptr) {
+                gripper_control = std::make_shared<GripperControl>();
+            }
+            
+            // close the gripper
+            if (gripper_control->close_gripper() == false) {
+                return BT::NodeStatus::FAILURE;
+            }
+
+            return BT::NodeStatus::SUCCESS;
+        }
+    
+    private:
+        std::shared_ptr<GripperControl> gripper_control;
+};
+
 /// @brief BTCreatePointNode, this class will create a point message
 class BTCreatePointNode : public BT::SyncActionNode
 {
@@ -382,34 +410,6 @@ class BTCreatePointNode : public BT::SyncActionNode
         }
 };
 
-/// @brief BTGripperCloseNode, this class will close the gripper
-class BTGripperCloseNode : public BT::SyncActionNode
-{
-    public:
-        BTGripperCloseNode(const std::string& name)
-            : BT::SyncActionNode(name, {})
-        {
-        }
-
-        BT::NodeStatus tick() override
-        {
-            // if node is not spinning, start spinning
-            if (gripper_control == nullptr) {
-                gripper_control = std::make_shared<GripperControl>();
-            }
-            
-            // close the gripper
-            if (gripper_control->close_gripper() == false) {
-                return BT::NodeStatus::FAILURE;
-            }
-
-            return BT::NodeStatus::SUCCESS;
-        }
-    
-    private:
-        std::shared_ptr<GripperControl> gripper_control;
-};
-
 // create plugin that can be loaded at run-time
 BT_REGISTER_NODES(factory)
 {
@@ -436,8 +436,7 @@ int main(int argc, char ** argv)
     factory.registerNodeType<BTCreatePointNode>("CreatePoint");
     // register RosTopicSubNode
     auto subscribe_point_node = rclcpp::Node::make_shared("SubscribePoint");
-    BT::RosNodeParams ros_node_params(subscribe_point_node);
-    factory.registerNodeType<BTSubscribePointNode>("SubscribePoint", ros_node_params);
+    factory.registerNodeType<BTSubscribePointNode>("SubscribePoint", BT::RosNodeParams(subscribe_point_node));
 
     // create TreeNode model for Groot and save to file
     std::ofstream file("/home/ros/TurtleBot/ros2_ws/src/open_manipulator_x_control/src/bt_arm_control_models.xml");
