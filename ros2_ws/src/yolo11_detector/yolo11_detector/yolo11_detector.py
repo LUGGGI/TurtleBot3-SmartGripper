@@ -1,4 +1,5 @@
 import time
+from os import environ
 
 import ros2_numpy
 import rclpy
@@ -11,8 +12,7 @@ from ultralytics import YOLO
 class Yolo11Detector(Node):
     def __init__(self):
         super().__init__('yolo11_detector')
-        self.detection_model = YOLO("/home/ros/Downloads/model_v2_ncnn_model")
-        self.detection_model.task = 'detect'
+        self.detection_model = YOLO("/home/" + environ['USER'] + "/TurtleBot/ros2_ws/src/yolo11_detector/yolo11_detector/model_v2_ncnn_model", task='detect')
         self.det_image_pub = self.create_publisher(Image, '/ultralytics/detection/image', 10)
         time.sleep(1)
         self.subscription = self.create_subscription(
