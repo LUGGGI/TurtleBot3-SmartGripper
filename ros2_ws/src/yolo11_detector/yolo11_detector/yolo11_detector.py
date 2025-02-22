@@ -11,7 +11,8 @@ from ultralytics import YOLO
 class Yolo11Detector(Node):
     def __init__(self):
         super().__init__('yolo11_detector')
-        self.detection_model = YOLO("/home/ros/Downloads/model_v1_ncnn_model")
+        self.detection_model = YOLO("/home/ros/Downloads/model_v2_ncnn_model")
+        self.detection_model.task = 'detect'
         self.det_image_pub = self.create_publisher(Image, '/ultralytics/detection/image', 10)
         time.sleep(1)
         self.subscription = self.create_subscription(
