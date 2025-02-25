@@ -27,7 +27,8 @@ endif()
 find_package(rosidl_default_generators REQUIRED)
 rosidl_generate_interfaces(${PROJECT_NAME}
   "action/BoxDetection.action"
-  "srv/BoxDetection.srv"
+  "srv/DetectionBoxes.srv"
+  "msg/DetectionBox.msg"
 )
 ament_export_dependencies(rosidl_default_runtime)
 
