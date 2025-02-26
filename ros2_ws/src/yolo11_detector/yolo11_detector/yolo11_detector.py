@@ -8,6 +8,7 @@ from sensor_msgs.msg import Image
 
 import ros2_numpy
 from ultralytics import YOLO
+from picamera2 import Picamera2
 
 from turtlebot_interfaces.srv import DetectionBoxes
 from turtlebot_interfaces.msg import DetectionBox
@@ -16,6 +17,7 @@ from turtlebot_interfaces.msg import DetectionBox
 class Yolo11Detector(Node):
     def __init__(self, with_subscriber=False):
         super().__init__('yolo11_detector')
+        self.logger = rclpy.logging.get_logger('rclpy')
         self.detection_model = YOLO("/home/" + environ['USER'] + "/TurtleBot/ros2_ws/src/yolo11_detector/yolo11_detector/model_v2n_ncnn_model", task='detect')
 
         self.service = self.create_service(
@@ -24,8 +26,14 @@ class Yolo11Detector(Node):
             self.box_detection_callback
         )
 
+        # setting up camera
+        self.picam2 = Picamera2()
+        picam2_config = self.picam2.create_still_configuration({"size": (1640, 1232)})
+        self.picam2.align_configuration(picam2_config)
+        self.picam2.configure(picam2_config)
+
         self.det_image_pub = self.create_publisher(Image, '/ultralytics/detection/image', 10)
-        self.detect()
+        self.detect(with_test_img=True)
 
         if with_subscriber and False:
             self.subscription = self.create_subscription(
@@ -35,16 +43,18 @@ class Yolo11Detector(Node):
                 10)
             self.subscription  # prevent unused variable warning
 
+        self.logger.info("Yolo11Detector initiated")
+
     def box_detection_callback(self, request, response):
         '''Callback for the service.'''
-
+        self.logger.info("Recieved service request, detecting boxes...")
         det_boxes = self.convert_to_detection_boxes(self.detect())
         response.num_boxes = det_boxes.num_boxes
         response.boxes = det_boxes.boxes
         return response
 
 
-    def detect(self, with_publisher=True) -> str:
+    def detect(self, with_publisher=True, with_test_img=False) -> str:
         '''Detect objects in an image.
         
         Args:
@@ -53,23 +63,31 @@ class Yolo11Detector(Node):
         Returns:
             The detection result in JSON format. (empty string if error)
         '''
-        det_result = self.detection_model("/home/ros/Documents/image2.png", stream=False)
+        if with_test_img:
+            det_result = self.detection_model("/home/" + environ['USER'] +"/TurtleBot/image2.png")
+        else:
+            self.logger.info("Capturing frame...")
+            self.picam2.start()
+            frame = self.picam2.capture_array()
+            frame = frame[:, :, ::-1]
+            self.picam2.stop()
+            self.logger.info("Captured frame, running prediction...")
+            det_result = self.detection_model.predict(frame)
 
-        # det_result = self.detection_model.predict(source=0, stream=True)
         try:
             for result in det_result:
-                print("-------------------")
+                self.logger.info("-------------------")
                 if with_publisher:
                     # also publish the annotated image
                     annotated_img = result.plot(show=False)
                     self.det_image_pub.publish(ros2_numpy.msgify(Image, annotated_img, encoding="bgr8"))
 
                 det_results_json = result.to_json()
-                print(det_results_json)
+                self.logger.info(det_results_json)
 
                 return det_results_json
         except Exception as e:
-            print(e)
+            self.logger.info(e)
             return ""
 
 
