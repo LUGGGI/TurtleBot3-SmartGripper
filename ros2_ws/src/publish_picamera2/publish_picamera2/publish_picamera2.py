@@ -21,10 +21,12 @@ class PublishPicamera2(Node):
         self.image_pub = self.create_publisher(Image, '/image_raw', 10)
 
     def publish_image(self):
-        self.logger.info("Publishing image...")
+        self.logger.debug("Capturing...")
         frame = self.picam2.capture_array()
-
-        self.image_pub.publish(ros2_numpy.msgify(Image, frame, encoding='bgr8'))
+        self.logger.debug("Converting to msg...")
+        msg = ros2_numpy.msgify(Image, frame, encoding='bgr8')
+        self.logger.info("Publishing image...")
+        self.image_pub.publish(msg)
 
 
 def main(args=None):
@@ -32,10 +34,14 @@ def main(args=None):
 
     publish_picamera2 = PublishPicamera2()
 
+    while True:
+        publish_picamera2.publish_image()
+
     # Publish image at a rate of FRAME_RATE
     timer_period = 1.0 / FRAME_RATE
     timer = publish_picamera2.create_timer(timer_period, publish_picamera2.publish_image)
 
-
+    rclpy.spin(publish_picamera2)
+    
     publish_picamera2.destroy_node()
     rclpy.shutdown()
