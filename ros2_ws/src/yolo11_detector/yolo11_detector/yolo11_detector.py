@@ -8,16 +8,24 @@ from sensor_msgs.msg import Image
 
 import ros2_numpy
 from ultralytics import YOLO
-from picamera2 import Picamera2
 
 from turtlebot_interfaces.srv import DetectionBoxes
 from turtlebot_interfaces.msg import DetectionBox
 
+try:
+    from picamera2 import Picamera2
+except Exception as e:
+    print("Picamera2 not found.")
 
 class Yolo11Detector(Node):
-    def __init__(self, with_subscriber=False):
+    def __init__(self, with_subscriber=False, with_picamera=False, with_publisher=True):
         super().__init__('yolo11_detector')
+        self.with_subscriber = with_subscriber
+        self.with_picamera = with_picamera
+        self.with_publisher = with_publisher
+
         self.logger = rclpy.logging.get_logger('rclpy')
+
         self.detection_model = YOLO("/home/" + environ['USER'] + "/TurtleBot/ros2_ws/src/yolo11_detector/yolo11_detector/model_v2n_ncnn_model", task='detect')
 
         self.service = self.create_service(
@@ -25,36 +33,31 @@ class Yolo11Detector(Node):
             'get_detection_boxes',
             self.box_detection_callback
         )
+        if with_picamera:
+            # setting up camera
+            self.picam2 = Picamera2()
+            picam2_config = self.picam2.create_still_configuration({"size": (1640, 1232)})
+            self.picam2.align_configuration(picam2_config)
+            self.picam2.configure(picam2_config)
+        if with_publisher:
+            self.det_image_pub = self.create_publisher(Image, '/ultralytics/detection/image', 10)
 
-        # setting up camera
-        self.picam2 = Picamera2()
-        picam2_config = self.picam2.create_still_configuration({"size": (1640, 1232)})
-        self.picam2.align_configuration(picam2_config)
-        self.picam2.configure(picam2_config)
+        if with_subscriber:
+            self.image_subscriber = ImageSubscriber()
 
-        self.det_image_pub = self.create_publisher(Image, '/ultralytics/detection/image', 10)
         self.detect(with_test_img=True)
-
-        if with_subscriber and False:
-            self.subscription = self.create_subscription(
-                Image,
-                '/image_raw',
-                self.subscriber_callback,
-                10)
-            self.subscription  # prevent unused variable warning
-
         self.logger.info("Yolo11Detector initiated")
 
     def box_detection_callback(self, request, response):
         '''Callback for the service.'''
-        self.logger.info("Recieved service request, detecting boxes...")
+        self.logger.info("Received service request, detecting boxes...")
         det_boxes = self.convert_to_detection_boxes(self.detect())
         response.num_boxes = det_boxes.num_boxes
         response.boxes = det_boxes.boxes
         return response
 
 
-    def detect(self, with_publisher=True, with_test_img=False) -> str:
+    def detect(self, with_test_img=False) -> str:
         '''Detect objects in an image.
         
         Args:
@@ -63,21 +66,27 @@ class Yolo11Detector(Node):
         Returns:
             The detection result in JSON format. (empty string if error)
         '''
-        if with_test_img:
+        if with_test_img or (not self.with_subscriber and not self.with_picamera):
             det_result = self.detection_model("/home/" + environ['USER'] +"/TurtleBot/image2.png")
         else:
             self.logger.info("Capturing frame...")
-            self.picam2.start()
-            frame = self.picam2.capture_array()
+            if self.with_picamera:
+                self.picam2.start()
+                frame = self.picam2.capture_array()
+                self.picam2.stop()
+            else:
+                rclpy.spin_once(self.image_subscriber)
+                frame = self.image_subscriber.frame
+
             frame = frame[:, :, ::-1]
-            self.picam2.stop()
-            self.logger.info("Captured frame, running prediction...")
+            self.logger.info("Running prediction...")
             det_result = self.detection_model.predict(frame)
 
         try:
             for result in det_result:
                 self.logger.info("-------------------")
-                if with_publisher:
+                if self.with_publisher:
+                    self.logger.info("Publishing annotated image...")
                     # also publish the annotated image
                     annotated_img = result.plot(show=False)
                     self.det_image_pub.publish(ros2_numpy.msgify(Image, annotated_img, encoding="bgr8"))
@@ -117,28 +126,31 @@ class Yolo11Detector(Node):
         return detection_boxes
 
 
+class ImageSubscriber(Node):
+    def __init__(self):
+        super().__init__('image_subscriber')
+        self.subscription = self.create_subscription(
+            Image,
+            '/image_raw',
+            self.subscriber_callback,
+            10)
+        self.subscription  # prevent unused variable warning
+
+        self.frame = None
+
     def subscriber_callback(self, msg):
         '''Callback for the subscriber.'''
-        array = ros2_numpy.numpify(msg)
-        array = array[:, :, ::-1] # reverse the colors (BGR -> RGB)
-        det_result = self.detection_model(array)
-        det_annotated = det_result[0].plot(show=False)
-        self.det_image_pub.publish(ros2_numpy.msgify(Image, det_annotated, encoding="bgr8"))
+        self.frame = ros2_numpy.numpify(msg)
 
 
 def main():
     print('Hi from yolo11_detector.')
     rclpy.init()
-    with_subscriber = True
 
-    yolo11_detector = Yolo11Detector(with_subscriber)
+    yolo11_detector = Yolo11Detector(with_subscriber=True, with_picamera=False, with_publisher=True)
 
-    if with_subscriber:
-        rclpy.spin(yolo11_detector)
-        rclpy.shutdown()
-    else:
-        for i in range(10):
-            yolo11_detector.detect()
+    rclpy.spin(yolo11_detector)
+    rclpy.shutdown()
 
 
 if __name__ == '__main__':
