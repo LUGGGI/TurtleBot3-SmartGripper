@@ -29,6 +29,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "action/BoxDetection.action"
   "srv/DetectionBoxes.srv"
   "msg/DetectionBox.msg"
+  "msg/DetectionBoxes.msg"
   "msg/ProductPositions.msg"
   DEPENDENCIES geometry_msgs action_msgs
 )
