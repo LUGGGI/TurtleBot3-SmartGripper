@@ -11,6 +11,7 @@ set(dependencies
   geometry_msgs
   behaviortree_cpp
   behaviortree_ros2
+  turtlebot_interfaces
 )
 
 # find dependencies
@@ -29,7 +30,7 @@ add_library(bt_publish_point_node_plugin SHARED src/bt_publish_point_node.cpp )
 target_compile_definitions(bt_publish_point_node_plugin PRIVATE  BT_PLUGIN_EXPORT )
 ament_target_dependencies(
   bt_publish_point_node_plugin 
-  "geometry_msgs"
+  "turtlebot_interfaces"
   "behaviortree_ros2"
 )
 

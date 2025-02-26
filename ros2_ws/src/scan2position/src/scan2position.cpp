@@ -7,6 +7,8 @@
 #include "sensor_msgs/msg/laser_scan.hpp"
 #include "geometry_msgs/msg/point.hpp"
 
+#include "turtlebot_interfaces/msg/product_positions.hpp"
+
 #include "behaviortree_cpp/behavior_tree.h"
 #include "behaviortree_cpp/bt_factory.h"
 #include "behaviortree_cpp/xml_parsing.h"
@@ -233,7 +235,7 @@ class Scan2PositionBTNode : public BT::SyncActionNode
             return {
                 BT::InputPort<size_t>("number_of_samples", "The number of samples to process before returning their median"),
                 BT::InputPort<float>("detection_height", "The value of z where the products are detected"),
-                BT::OutputPort<std::vector<geometry_msgs::msg::Point>>("product_positions", "The median position of the detected products")
+                BT::OutputPort<turtlebot_interfaces::msg::ProductPositions>("product_positions", "The median position of the detected products")
             };
         }
 
@@ -264,8 +266,7 @@ class Scan2PositionBTNode : public BT::SyncActionNode
             // get the positions of the detected products
             std::vector<std::vector<ProductPosition>> products_positions = node_->getProductsPositions();
             
-            std::vector<ProductPosition> median_product_positions;
-            std::vector<geometry_msgs::msg::Point> median_product_points;
+            auto position_msg = turtlebot_interfaces::msg::ProductPositions();
 
             unsigned int product_number = 1;
             // get the separate product positions
@@ -274,15 +275,20 @@ class Scan2PositionBTNode : public BT::SyncActionNode
                 std::sort(product_positions.begin(), product_positions.end(), [](ProductPosition a, ProductPosition b) {
                     return a.x < b.x;
                 });
-                // get median product position
-                median_product_positions.push_back(product_positions[product_positions.size() / 2]);
-                median_product_points.push_back(node_->createPoint(median_product_positions.back().x, median_product_positions.back().y, detection_height.value()));
+                // get median product position index
+                int median_index = product_positions.size() / 2;
 
-                RCLCPP_INFO(node_->get_logger(), "Product %d position: %.4f, %.4f, %.4f", product_number, median_product_positions.back().x, median_product_positions.back().y, detection_height.value());
+                auto median_product_position = geometry_msgs::msg::Point();
+                median_product_position.x = product_positions[median_index].x;
+                median_product_position.y = product_positions[median_index].y;
+                median_product_position.z = detection_height.value();
+                position_msg.positions.push_back(median_product_position);
+
+                RCLCPP_INFO(node_->get_logger(), "Product %d position: %.4f, %.4f, %.4f", product_number, median_product_position.x, median_product_position.y, median_product_position.z);
                 ++product_number;
             }
             
-            setOutput<std::vector<geometry_msgs::msg::Point>>("product_positions", median_product_points);
+            setOutput<turtlebot_interfaces::msg::ProductPositions>("product_positions", position_msg);
             
             return BT::NodeStatus::SUCCESS;
         }

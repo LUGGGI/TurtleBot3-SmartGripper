@@ -1,15 +1,16 @@
 #ifndef SCAN2POSITION_BT_PUBLISH_POINT_NODE_HPP_
 #define SCAN2POSITION_BT_PUBLISH_POINT_NODE_HPP_
 
-#include "geometry_msgs/msg/point.hpp"
+#include "turtlebot_interfaces/msg/product_positions.hpp"
 #include "behaviortree_ros2/bt_topic_pub_node.hpp"
 
-/// @brief PublishPointBTNode, this class will publish a point to a topic, point and topic are inputs
-class BTPublishPointNode : public BT::RosTopicPubNode<geometry_msgs::msg::Point>
+using namespace turtlebot_interfaces::msg;
+/// @brief PublishPointBTNode, this class will publish a list of product positions
+class BTPublishPointNode : public BT::RosTopicPubNode<ProductPositions>
 {
     public:
         BTPublishPointNode(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
-            : BT::RosTopicPubNode<geometry_msgs::msg::Point>(name, config, params)
+            : BT::RosTopicPubNode<ProductPositions>(name, config, params)
         {
         }
 
@@ -17,11 +18,11 @@ class BTPublishPointNode : public BT::RosTopicPubNode<geometry_msgs::msg::Point>
         {
             return {
                 BT::InputPort<std::string>("topic_name", "The topic to publish to"),
-                BT::InputPort<geometry_msgs::msg::Point>("point", "The point to publish")
+                BT::InputPort<ProductPositions>("product_positions", "The positions to publish")
             };
         }
 
-        bool setMessage(geometry_msgs::msg::Point& msg) override;
+        bool setMessage(ProductPositions& msg) override;
 };
 
 #endif  // SCAN2POSITION_BT_PUBLISH_POINT_NODE_HPP_

@@ -2,14 +2,14 @@
 #include "behaviortree_ros2/plugins.hpp"
 
 /// set message that is published on tick    
-bool BTPublishPointNode::setMessage(geometry_msgs::msg::Point& msg)
+bool BTPublishPointNode::setMessage(ProductPositions& msg)
 {
-    BT::Expected<geometry_msgs::msg::Point> point = getInput<geometry_msgs::msg::Point>("point");
-    if (!point) {
-        throw BT::RuntimeError("missing required input [point]: ", point.error());
+    BT::Expected<ProductPositions> product_positions = getInput<ProductPositions>("product_positions");
+    if (!product_positions) {
+        throw BT::RuntimeError("missing required input [product_positions]: ", product_positions.error());
     }
-    msg = point.value();
-    RCLCPP_DEBUG(node_->get_logger(), "Publishing point: %.4f, %.4f", msg.x, msg.y);
+    msg = product_positions.value();
+    RCLCPP_DEBUG(node_->get_logger(), "Publishing product_positions");
     return true;
 }
 
