@@ -1,0 +1,41 @@
+import rclpy
+from rclpy.node import Node
+from sensor_msgs.msg import Image
+
+from picamera2 import Picamera2
+import ros2_numpy
+
+FRAME_RATE = 2
+
+class PublishPicamera2(Node):
+    def __init__(self):
+        super().__init__('publish_picamera2')
+        self.logger = rclpy.logging.get_logger('rclpy')
+
+        self.picam2 = Picamera2()
+        picam2_config = self.picam2.create_still_configuration({"size": (1640, 1232)})
+        self.picam2.align_configuration(picam2_config)
+        self.picam2.configure(picam2_config)
+        self.picam2.start()
+
+        self.image_pub = self.create_publisher(Image, '/image_raw', 10)
+
+    def publish_image(self):
+        self.logger.info("Publishing image...")
+        frame = self.picam2.capture_array()
+
+        self.image_pub.publish(ros2_numpy.msgify(Image, frame, encoding='bgr8'))
+
+
+def main(args=None):
+    rclpy.init(args=args)
+
+    publish_picamera2 = PublishPicamera2()
+
+    # Publish image at a rate of FRAME_RATE
+    timer_period = 1.0 / FRAME_RATE
+    timer = publish_picamera2.create_timer(timer_period, publish_picamera2.publish_image)
+
+
+    publish_picamera2.destroy_node()
+    rclpy.shutdown()
