@@ -8,9 +8,6 @@
         <GripperOpen/>
       </Sequence>
       <Sequence>
-        <Scan2Position point="{position}"
-                       detection_height="0.18"
-                       number_of_samples="10"/>
         <ArmControl goal_point="{position}"/>
         <GripperClose/>
         <MoveArmToHome/>
@@ -31,8 +28,6 @@
     <RetryUntilSuccessful num_attempts="20">
       <Parallel failure_count="1"
                 success_count="2">
-        <PublishPoint point="{position}"
-                      topic_name="/product_position"/>
         <Delay delay_msec="100">
           <SubscribePoint point="{position}"
                           topic_name="/product_position"/>

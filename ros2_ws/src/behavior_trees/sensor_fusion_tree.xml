@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root BTCPP_format="4">
+  <BehaviorTree ID="MainTree">
+    <Sequence name="root_sequence">
+      <DetectionBoxesClient detection_boxes="{detection_boxes}"
+                            service_name="get_detection_boxes"/>
+      <SensorFusion product_point="{product_position}"
+                    product_color="WHITE"
+                    detection_boxes="{detection_boxes}"
+                    product_positions="{product_postitions}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- Description of Node Models (used by Groot) -->
+  <TreeNodesModel>
+    <Action ID="DetectionBoxesClient">
+      <output_port name="detection_boxes"
+                   type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The received detection boxes</output_port>
+      <input_port name="service_name"
+                  type="std::string">Service name</input_port>
+    </Action>
+    <Action ID="SensorFusion">
+      <output_port name="product_point"
+                   type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The positions of the selected product</output_port>
+      <input_port name="product_color"
+                  type="std::string">The color of the product to select</input_port>
+      <input_port name="detection_boxes"
+                  type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The detection boxes of the detected products</input_port>
+      <input_port name="product_positions"
+                  type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The positions of the detected products</input_port>
+    </Action>
+  </TreeNodesModel>
+
+</root>
