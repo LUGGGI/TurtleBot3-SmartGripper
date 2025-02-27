@@ -67,28 +67,33 @@ class Yolo11Detector(Node):
             The detection result in JSON format. (empty string if error)
         '''
         if with_test_img or (not self.with_subscriber and not self.with_picamera):
-            det_result = self.detection_model("/home/" + environ['USER'] +"/TurtleBot/image2.png")
+            img = "/home/" + environ['USER'] +"/TurtleBot/image2.png"
         else:
             self.logger.info("Capturing frame...")
             if self.with_picamera:
                 self.picam2.start()
-                frame = self.picam2.capture_array()
+                img = self.picam2.capture_array()
                 self.picam2.stop()
             else:
                 rclpy.spin_once(self.image_subscriber)
-                frame = self.image_subscriber.frame
+                img = self.image_subscriber.frame
 
-            frame = frame[:, :, ::-1]
-            self.logger.info("Running prediction...")
-            det_result = self.detection_model.predict(frame)
+            img = img[:, :, ::-1]
+        
+        self.logger.info("Running prediction...")
+        det_result = self.detection_model.predict(img, agnostic_nms=True)
 
         try:
             for result in det_result:
                 self.logger.info("-------------------")
                 if self.with_publisher:
                     self.logger.info("Publishing annotated image...")
+                    # set confidece threshold to 0.2
+                    
+
                     # also publish the annotated image
-                    annotated_img = result.plot(show=False)
+                    file_location = "/home/" + environ['USER'] +"/TurtleBot/image.jpg"
+                    annotated_img = result.plot(show=False, save=True, filename=file_location)
                     self.det_image_pub.publish(ros2_numpy.msgify(Image, annotated_img, encoding="bgr8"))
 
                 det_results_json = result.to_json()
@@ -138,6 +143,9 @@ class ImageSubscriber(Node):
 
         self.frame = None
 
+        logger = rclpy.logging.get_logger('rclpy')
+        logger.info("ImageSubscriber initiated")
+
     def subscriber_callback(self, msg):
         '''Callback for the subscriber.'''
         self.frame = ros2_numpy.numpify(msg)
@@ -147,7 +155,7 @@ def main():
     print('Hi from yolo11_detector.')
     rclpy.init()
 
-    yolo11_detector = Yolo11Detector(with_subscriber=False, with_picamera=False, with_publisher=True)
+    yolo11_detector = Yolo11Detector(with_subscriber=True, with_picamera=False, with_publisher=True)
 
     rclpy.spin(yolo11_detector)
     rclpy.shutdown()

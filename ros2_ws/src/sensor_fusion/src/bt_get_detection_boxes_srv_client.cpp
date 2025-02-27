@@ -15,6 +15,14 @@ BT::NodeStatus GetDetectionBoxesClient::onResponseReceived(const Response::Share
     auto detection_boxes = msg::DetectionBoxes();
     detection_boxes.num_boxes = response->num_boxes;
     detection_boxes.boxes = response->boxes;
+    for (auto box : detection_boxes.boxes)
+    {
+      RCLCPP_INFO(logger(), "Received detection box: %s at x: %.0f, y: %.0f, confidence: %.2f", box.name.c_str(), box.x_position, box.y_position, box.confidence);
+    }
+    if (detection_boxes.num_boxes == 0)
+    {
+      RCLCPP_WARN(logger(), "No detection boxes received!");
+    }
     setOutput("detection_boxes", detection_boxes);
     return BT::NodeStatus::SUCCESS;
   }

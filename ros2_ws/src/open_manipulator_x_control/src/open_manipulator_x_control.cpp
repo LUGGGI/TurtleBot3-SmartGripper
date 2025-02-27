@@ -443,9 +443,7 @@ int main(int argc, char ** argv)
     file << BT::writeTreeNodesModelXML(factory);
     file.close();
 
-    factory.registerBehaviorTreeFromFile("/home/ros/TurtleBot/ros2_ws/src/behavior_trees/move_arm_tree.xml");
-    auto tree = factory.createTree("MainTree");
-
+    auto tree = factory.createTreeFromFile("/home/ros/TurtleBot/ros2_ws/src/behavior_trees/move_arm_tree.xml");
 
     tree.tickWhileRunning();
 

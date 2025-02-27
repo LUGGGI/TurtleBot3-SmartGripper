@@ -1,6 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <root BTCPP_format="4"
       main_tree_to_execute="PickAndPlace">
+  <BehaviorTree ID="GetProductPosition">
+    <RetryUntilSuccessful num_attempts="10">
+      <Sequence>
+        <ParallelAll max_failures="1">
+          <Scan2Position product_positions="{product_postitions}"
+                         detection_height="0.18"
+                         number_of_samples="10"/>
+          <RetryUntilSuccessful num_attempts="10">
+            <DetectionBoxesClient detection_boxes="{detection_boxes}"
+                                  service_name="/get_detection_boxes"/>
+          </RetryUntilSuccessful>
+        </ParallelAll>
+        <SensorFusion product_point="{product_point}"
+                      product_color="WHITE"
+                      detection_boxes="{detection_boxes}"
+                      product_positions="{product_postitions}"/>
+      </Sequence>
+    </RetryUntilSuccessful>
+  </BehaviorTree>
+
   <BehaviorTree ID="InitArm">
     <Sequence>
       <MoveArmToHome/>
@@ -12,19 +32,8 @@
     <Sequence name="root_sequence">
       <SubTree ID="InitArm"/>
       <Sequence>
-        <Sequence>
-          <ParallelAll max_failures="1">
-            <Scan2Position product_positions="{product_postitions}"
-                           detection_height="0.18"
-                           number_of_samples="10"/>
-            <DetectionBoxesClient detection_boxes="{detection_boxes}"
-                                  service_name="get_detection_boxes"/>
-          </ParallelAll>
-          <SensorFusion product_point="{product_point}"
-                        product_color="WHITE"
-                        detection_boxes="{detection_boxes}"
-                        product_positions="{product_postitions}"/>
-        </Sequence>
+        <SubTree ID="GetProductPosition"
+                 _autoremap="true"/>
         <ArmControl goal_point="{product_point}"/>
         <GripperClose/>
         <MoveArmToHome/>

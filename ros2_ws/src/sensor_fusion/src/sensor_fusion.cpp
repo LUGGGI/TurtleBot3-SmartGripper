@@ -17,6 +17,7 @@
 #include "../include/sensor_fusion/bt_get_detection_boxes_srv_client.hpp"
 
 #define PRODUCT_COLORS {"RED", "BLUE", "WHITE", "COLOR_UNKNOWN"}
+#define MIN_CONFIDENCE 0.80
 
 using namespace turtlebot_interfaces::msg;
 using namespace geometry_msgs::msg;
@@ -54,9 +55,9 @@ class SensorFusion : public BT::SyncActionNode
       if (!product_positions) {
         throw BT::RuntimeError("missing required input [product_positions]: ", product_positions.error());
       }
-      auto detection_boxes = getInput<DetectionBoxes>("detection_boxes");
-      if (!detection_boxes) {
-        throw BT::RuntimeError("missing required input [detection_boxes]: ", detection_boxes.error());
+      auto detection_boxes_expected = getInput<DetectionBoxes>("detection_boxes");
+      if (!detection_boxes_expected) {
+        throw BT::RuntimeError("missing required input [detection_boxes]: ", detection_boxes_expected.error());
       }
       auto product_color = getInput<std::string>("product_color");
       if (!product_color) {
@@ -68,8 +69,11 @@ class SensorFusion : public BT::SyncActionNode
 
       // process data
 
+      // filter detection boxes with confidence below the minimum confidence
+      auto detection_boxes = filter_detection_boxes(detection_boxes_expected.value());
+
       // get the combined products data
-      std::vector<CombinedProductData> combined_products = combine_product_data(product_positions.value(), detection_boxes.value());
+      std::vector<CombinedProductData> combined_products = combine_product_data(product_positions.value(), detection_boxes);
 
       Point product_point;
       try {
@@ -102,6 +106,21 @@ class SensorFusion : public BT::SyncActionNode
       }
       return false;
     }
+
+    /// @brief remove detection boxes with confidence below the minimum confidence
+    /// @param detection_boxes (DetectionBoxes) the detection boxes to filter
+    /// @return (DetectionBoxes) the filtered detection boxes
+    DetectionBoxes filter_detection_boxes(DetectionBoxes detection_boxes)
+    {
+      DetectionBoxes filtered_boxes;
+      for (auto box : detection_boxes.boxes) {
+        if (box.confidence >= MIN_CONFIDENCE) {
+          filtered_boxes.boxes.push_back(box);
+        }
+      }
+      filtered_boxes.num_boxes = filtered_boxes.boxes.size();
+      return filtered_boxes;
+    }
     
     /// @brief get the product color from the detection box name
     /// @param detection_box_name (std::string) the name of the detection box
@@ -110,7 +129,7 @@ class SensorFusion : public BT::SyncActionNode
     std::string get_product_color_from_name(std::string detection_box_name)
     {
       // color is the first part of the detection box name
-      std::string color = detection_box_name.substr(0, detection_box_name.find("_"));
+      std::string color = detection_box_name.substr(0, detection_box_name.find(" "));
       // and make it uppercase
       std::transform(color.begin(), color.end(), color.begin(), ::toupper);
       if (!check_product_color(color)) {
@@ -126,9 +145,11 @@ class SensorFusion : public BT::SyncActionNode
     /// @details if the number of positions and boxes are the same they are sorted by x and combined this way, detection boxes with invalid names are skipped
     std::vector<CombinedProductData> combine_product_data(ProductPositions product_positions, DetectionBoxes detection_boxes)
     {
+      RCLCPP_INFO(node_->get_logger(), "pp_num %d, db_num %d", product_positions.num_positions, detection_boxes.num_boxes);
       std::vector<CombinedProductData> combined_products;
       // if the number of positions and boxes are the same sort them by x and combine them this way
       if (product_positions.num_positions == detection_boxes.num_boxes && detection_boxes.num_boxes != 0) {
+        RCLCPP_INFO(node_->get_logger(), "Combining product data, found %d products", product_positions.num_positions);
         // sort the product_positions by x
         std::sort(product_positions.positions.begin(), product_positions.positions.end(), [](Point a, Point b) {
           return a.x < b.x;
@@ -150,6 +171,7 @@ class SensorFusion : public BT::SyncActionNode
             continue;
           }
           combined_products.push_back(product_data);
+          RCLCPP_INFO(node_->get_logger(), "Combined product: %s at x: %f, y: %f", product_data.color.c_str(), product_data.position.x, product_data.position.y);
         }
       }
       return combined_products;

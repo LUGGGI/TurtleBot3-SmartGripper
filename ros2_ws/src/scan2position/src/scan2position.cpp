@@ -268,7 +268,7 @@ class Scan2PositionBTNode : public BT::SyncActionNode
             
             auto position_msg = turtlebot_interfaces::msg::ProductPositions();
 
-            unsigned int product_number = 1;
+            unsigned int product_number = 0;
             // get the separate product positions
             for (std::vector<ProductPosition>& product_positions : products_positions) {
                 // sort the positions by x
@@ -283,10 +283,11 @@ class Scan2PositionBTNode : public BT::SyncActionNode
                 median_product_position.y = product_positions[median_index].y;
                 median_product_position.z = detection_height.value();
                 position_msg.positions.push_back(median_product_position);
-
-                RCLCPP_INFO(node_->get_logger(), "Product %d position: %.4f, %.4f, %.4f", product_number, median_product_position.x, median_product_position.y, median_product_position.z);
+                
                 ++product_number;
+                RCLCPP_INFO(node_->get_logger(), "Product %d position: %.4f, %.4f, %.4f", product_number, median_product_position.x, median_product_position.y, median_product_position.z);
             }
+            position_msg.num_positions = product_number;
             
             setOutput<turtlebot_interfaces::msg::ProductPositions>("product_positions", position_msg);
             
