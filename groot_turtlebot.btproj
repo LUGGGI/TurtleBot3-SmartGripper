@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root BTCPP_format="4" project_name="Project">
+    <include path="ros2_ws/src/behavior_trees/move_arm_tree.xml"/>
+    <include path="ros2_ws/src/behavior_trees/my_tree.xml"/>
+    <include path="ros2_ws/src/behavior_trees/scan2position_tree.xml"/>
+    <include path="ros2_ws/src/behavior_trees/sensor_fusion_tree.xml"/>
+    <include path="ros2_ws/src/open_manipulator_x_control/src/bt_arm_control_models.xml"/>
+    <include path="ros2_ws/src/scan2position/src/bt_scan2position_models.xml"/>
+    <include path="ros2_ws/src/sensor_fusion/src/bt_sensor_fusion_models.xml"/>
+    <!-- Description of Node Models (used by Groot) -->
+    <TreeNodesModel>
+        <Action ID="ArmControl">
+            <input_port name="goal_point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to move the arm to</input_port>
+        </Action>
+        <Action ID="CreatePoint">
+            <output_port name="point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was created</output_port>
+            <input_port name="z" type="float">The z position of the point</input_port>
+            <input_port name="y" type="float">The y position of the point</input_port>
+            <input_port name="x" type="float">The x position of the point</input_port>
+        </Action>
+        <Action ID="DetectionBoxesClient">
+            <output_port name="detection_boxes" type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The received detection boxes</output_port>
+            <input_port name="service_name" type="std::string">Service name</input_port>
+        </Action>
+        <Action ID="GripperClose"/>
+        <Action ID="GripperOpen"/>
+        <Action ID="MoveArmToHome"/>
+        <Condition ID="PublishPoint">
+            <input_port name="product_positions" type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The positions to publish</input_port>
+            <input_port name="topic_name" type="std::string">The topic to publish to</input_port>
+        </Condition>
+        <Action ID="Scan2Position">
+            <output_port name="product_positions" type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The median position of the detected products</output_port>
+            <input_port name="detection_height" type="float">The value of z where the products are detected</input_port>
+            <input_port name="number_of_samples" type="unsigned long">The number of samples to process before returning their median</input_port>
+        </Action>
+        <Action ID="SensorFusion">
+            <output_port name="product_point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The positions of the selected product</output_port>
+            <input_port name="product_color" type="std::string">The color of the product to select</input_port>
+            <input_port name="detection_boxes" type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The detection boxes of the detected products</input_port>
+            <input_port name="product_positions" type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The positions of the detected products</input_port>
+        </Action>
+        <Condition ID="SubscribePoint">
+            <output_port name="point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was received from the topic</output_port>
+            <input_port name="topic_name" type="std::string">The topic to subscribe to</input_port>
+        </Condition>
+    </TreeNodesModel>
+</root>

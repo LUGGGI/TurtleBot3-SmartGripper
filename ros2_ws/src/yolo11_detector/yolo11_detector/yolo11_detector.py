@@ -147,7 +147,7 @@ def main():
     print('Hi from yolo11_detector.')
     rclpy.init()
 
-    yolo11_detector = Yolo11Detector(with_subscriber=True, with_picamera=False, with_publisher=True)
+    yolo11_detector = Yolo11Detector(with_subscriber=False, with_picamera=False, with_publisher=True)
 
     rclpy.spin(yolo11_detector)
     rclpy.shutdown()
