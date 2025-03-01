@@ -19,6 +19,15 @@
 #define PRODUCT_COLORS {"RED", "BLUE", "WHITE", "COLOR_UNKNOWN"}
 #define MIN_CONFIDENCE 0.80
 
+#define CAMERA_FOV 62.2 // degrees
+#define CAMERA_RESOLUTION_X 1640
+#define ANGLE_INCREMENT (CAMERA_FOV / CAMERA_RESOLUTION_X)
+#define ANGLE_CENTER (CAMERA_FOV / 2)
+
+#define CAMERA_OFFSET_X 0.08 // meters
+#define MAX_ANGLE_DEVIATION 5.0 // degrees
+
+
 using namespace turtlebot_interfaces::msg;
 using namespace geometry_msgs::msg;
 
@@ -145,35 +154,60 @@ class SensorFusion : public BT::SyncActionNode
     /// @details if the number of positions and boxes are the same they are sorted by x and combined this way, detection boxes with invalid names are skipped
     std::vector<CombinedProductData> combine_product_data(ProductPositions product_positions, DetectionBoxes detection_boxes)
     {
-      RCLCPP_INFO(node_->get_logger(), "pp_num %d, db_num %d", product_positions.num_positions, detection_boxes.num_boxes);
+      RCLCPP_DEBUG(node_->get_logger(), "product_positions_num %d, detection_boxes_num %d", product_positions.num_positions, detection_boxes.num_boxes);
       std::vector<CombinedProductData> combined_products;
-      // if the number of positions and boxes are the same sort them by x and combine them this way
-      if (product_positions.num_positions == detection_boxes.num_boxes && detection_boxes.num_boxes != 0) {
-        RCLCPP_INFO(node_->get_logger(), "Combining product data, found %d products", product_positions.num_positions);
-        // sort the product_positions by x
-        std::sort(product_positions.positions.begin(), product_positions.positions.end(), [](Point a, Point b) {
-          return a.x < b.x;
-        });
-        // sort the detection_boxes by x
-        std::sort(detection_boxes.boxes.begin(), detection_boxes.boxes.end(), [](DetectionBox a, DetectionBox b) {
-          return a.x_position < b.x_position;
-        });
-        // combine the product positions and detection boxes
-        for (int i = 0; i < product_positions.num_positions; i++) {
-          CombinedProductData product_data;
-          product_data.position = product_positions.positions[i];
-          product_data.detection_box = detection_boxes.boxes[i];
-          try {
-            product_data.color = get_product_color_from_name(product_data.detection_box.name);
-          }
-          catch (const BT::RuntimeError& e) {
-            RCLCPP_ERROR(node_->get_logger(), e.what());
-            continue;
-          }
-          combined_products.push_back(product_data);
-          RCLCPP_INFO(node_->get_logger(), "Combined product: %s at x: %f, y: %f", product_data.color.c_str(), product_data.position.x, product_data.position.y);
-        }
+
+      // sort the product_positions by x
+      std::sort(product_positions.positions.begin(), product_positions.positions.end(), [](Point a, Point b) {
+        return a.x < b.x;
+      });
+      // sort the detection_boxes by x
+      std::sort(detection_boxes.boxes.begin(), detection_boxes.boxes.end(), [](DetectionBox a, DetectionBox b) {
+        return a.x_position < b.x_position;
+      });
+
+      std::vector<float> boxes_angle;
+
+      // calculate the angle of the detection boxes
+      for (auto box : detection_boxes.boxes) {
+        boxes_angle.push_back(ANGLE_INCREMENT * box.x_position - ANGLE_CENTER);
+        RCLCPP_DEBUG(node_->get_logger(), "Detection box: %s at angle: %.1f°", box.name.c_str(), boxes_angle.back());
       }
+
+      // calculate the angle of the product position
+      for (auto position : product_positions.positions) {
+        float angle = -(atan2(position.y, position.x - CAMERA_OFFSET_X) * 180 / M_PI);
+        // find the closest box to the position
+        int closest_box_index = -1;
+        float closest_box_angle = 1000;
+        for (size_t i = 0; i < boxes_angle.size(); i++) {
+          float diff = std::abs(boxes_angle[i] - angle);
+          if (diff < closest_box_angle) {
+            closest_box_angle = diff;
+            closest_box_index = i;
+          }
+        }
+        if (closest_box_angle > MAX_ANGLE_DEVIATION or closest_box_index == -1) {
+          RCLCPP_WARN(node_->get_logger(), "No detection box found for product at x: %.4f, y: %.4f, angle: %.4f", position.x, position.y, angle);
+          continue;
+        }
+
+        // create combined product data
+        CombinedProductData product_data;
+        product_data.position = position;
+        product_data.detection_box = detection_boxes.boxes[closest_box_index];
+        // get the color of the product from the detection box name
+        try {
+          product_data.color = get_product_color_from_name(product_data.detection_box.name);
+        }
+        catch (const BT::RuntimeError& e) {
+          RCLCPP_ERROR(node_->get_logger(), e.what());
+          continue;
+        }
+        combined_products.push_back(product_data);
+        RCLCPP_INFO(node_->get_logger(), "Combined product: %s at x: %.4f, y: %.4f, angle: %.4f", product_data.color.c_str(), product_data.position.x, product_data.position.y, angle);
+      }
+
       return combined_products;
     }
 
@@ -189,7 +223,7 @@ class SensorFusion : public BT::SyncActionNode
         
       for (auto product : combined_products) {
         if (product.color == product_color) {
-          RCLCPP_INFO(node_->get_logger(), "Selected product: %s at x: %f, y: %f", product.color.c_str(), product.position.x, product.position.y);
+          RCLCPP_INFO(node_->get_logger(), "Selected product: %s at x: %.4f, y: %.4f", product.color.c_str(), product.position.x, product.position.y);
           return product.position;
         }
       }

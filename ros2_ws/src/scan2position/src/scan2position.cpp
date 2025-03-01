@@ -198,7 +198,7 @@ class Scan2Position : public rclcpp::Node
                     products_positions.push_back(std::vector<ProductPosition>());
                 }
                 products_positions[number_of_products_detected].push_back(ProductPosition(position_x, position_y));
-                RCLCPP_INFO(this->get_logger(), "[%ld] Product %d detected at point: %.4f, %.4f; between y (%.4f, %.4f)", current_number_of_samples, number_of_products_detected+1, position_x, position_y, y_coordinates[i+1], y_coordinates[i+found_second_edge_at]);
+                RCLCPP_DEBUG(this->get_logger(), "[%ld] Product %d detected at point: %.4f, %.4f; between y (%.4f, %.4f)", current_number_of_samples, number_of_products_detected+1, position_x, position_y, y_coordinates[i+1], y_coordinates[i+found_second_edge_at]);
 
                 // skip the points that are part of the product
                 i += found_second_edge_at-1;
@@ -290,6 +290,8 @@ class Scan2PositionBTNode : public BT::SyncActionNode
             position_msg.num_positions = product_number;
             
             setOutput<turtlebot_interfaces::msg::ProductPositions>("product_positions", position_msg);
+
+            node_ = nullptr;
             
             return BT::NodeStatus::SUCCESS;
         }

@@ -25,6 +25,8 @@ class GetDetectionBoxesClient : public BT::RosServiceNode<srv::DetectionBoxes>
     bool setRequest(Request::SharedPtr& request) override;
 
     BT::NodeStatus onResponseReceived(const Response::SharedPtr& response) override;
+
+    BT::NodeStatus onFailure(BT::ServiceNodeErrorCode error) override;
 };
 
 #endif  // SENSOR_FUSION_BT_GET_DETECTION_BOXES_SRV_CLIENT_HPP_

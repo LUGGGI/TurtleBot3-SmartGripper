@@ -134,11 +134,17 @@ class Yolo11Detector(Node):
 class ImageSubscriber(Node):
     def __init__(self):
         super().__init__('image_subscriber')
+        
+        qos_profile = rclpy.qos.QoSProfile(
+            reliability=rclpy.qos.ReliabilityPolicy.BEST_EFFORT,
+            history=rclpy.qos.HistoryPolicy.KEEP_LAST,
+            depth=1
+        )
         self.subscription = self.create_subscription(
             Image,
             '/image_raw',
             self.subscriber_callback,
-            10)
+            qos_profile)
         self.subscription  # prevent unused variable warning
 
         self.frame = None
