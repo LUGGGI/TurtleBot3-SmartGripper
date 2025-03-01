@@ -1,5 +1,6 @@
 import rclpy
 from rclpy.node import Node
+import rclpy.qos
 from sensor_msgs.msg import Image
 
 from picamera2 import Picamera2
@@ -18,7 +19,13 @@ class PublishPicamera2(Node):
         self.picam2.configure(picam2_config)
         self.picam2.start()
 
-        self.image_pub = self.create_publisher(Image, '/image_raw', 10)
+        # set QoS profile, reliability to best effort
+        qos_profile = rclpy.qos.QoSProfile(
+            reliability=rclpy.qos.ReliabilityPolicy.BEST_EFFORT,
+            history=rclpy.qos.HistoryPolicy.KEEP_LAST,
+            depth=1
+        )
+        self.image_pub = self.create_publisher(Image, '/image_raw', qos_profile)
 
     def publish_image(self):
         self.logger.debug("Capturing...")
