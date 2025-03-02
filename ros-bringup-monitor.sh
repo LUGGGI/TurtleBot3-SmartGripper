@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+
+# check if running as root
+if [ ${EUID} -ne 0 ]
+then
+  echo "not running as root"
+	exit 1 # this is meant to be run as root
+fi
+
+regex1=".*stack smashing detected.*"
+regex2=".*Could not contact service /controller_manager/list_controllers.*"
+
+echo "Starting ros-bringup-monitor..." 
+journalctl -u ros-bringup -f -n 0 |
+while read line
+do
+    if [[ "$line" =~ $regex1 ]] || [[ "$line" =~ $regex2 ]]; then
+        printf "Restarting ros bringup because of: "
+        echo "$line"
+        systemctl restart ros-bringup
+    fi
+done
