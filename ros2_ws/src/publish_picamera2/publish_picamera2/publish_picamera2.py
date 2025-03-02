@@ -17,11 +17,15 @@ class PublishPicamera2(Node):
         picam2_config = self.picam2.create_still_configuration({"size": (1640, 1232)})
         self.picam2.align_configuration(picam2_config)
         self.picam2.configure(picam2_config)
+        self.picam2.controls.AeEnable = True
+        self.picam2.controls.AwbEnable = True
+        self.picam2.controls.AeConstraintMode = 2
+        self.picam2.controls.Saturation = 1.5
         self.picam2.start()
 
         # set QoS profile, reliability to best effort
         qos_profile = rclpy.qos.QoSProfile(
-            reliability=rclpy.qos.ReliabilityPolicy.BEST_EFFORT,
+            reliability=rclpy.qos.ReliabilityPolicy.RELIABLE,
             history=rclpy.qos.HistoryPolicy.KEEP_LAST,
             depth=1
         )
@@ -31,7 +35,7 @@ class PublishPicamera2(Node):
         self.logger.debug("Capturing...")
         frame = self.picam2.capture_array()
         self.logger.debug("Converting to msg...")
-        msg = ros2_numpy.msgify(Image, frame, encoding='bgr8')
+        msg = ros2_numpy.msgify(Image, frame, encoding='rgb8')
         self.logger.info("Publishing image...")
         self.image_pub.publish(msg)
 
