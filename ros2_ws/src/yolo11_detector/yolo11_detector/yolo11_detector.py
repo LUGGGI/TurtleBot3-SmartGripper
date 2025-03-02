@@ -26,7 +26,7 @@ class Yolo11Detector(Node):
 
         self.logger = rclpy.logging.get_logger('rclpy')
 
-        self.detection_model = YOLO("/home/" + environ['USER'] + "/TurtleBot/ros2_ws/src/yolo11_detector/yolo11_detector/model_v2n_ncnn_model", task='detect')
+        self.detection_model = YOLO("/home/" + environ['USER'] + "/TurtleBot/ros2_ws/src/yolo11_detector/yolo11_detector/model_v3n_ncnn_model", task='detect')
 
         self.service = self.create_service(
             DetectionBoxes,
