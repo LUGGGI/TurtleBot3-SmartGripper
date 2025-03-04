@@ -5,6 +5,7 @@
       <Scan2Position product_positions="{product_postitions}"
                      detection_height="0.18"
                      number_of_samples="10"/>
+      <Sleep msec="5000"/>
       <PublishPoint product_positions="{product_postitions}"
                     topic_name="/product_postitions"/>
     </Sequence>

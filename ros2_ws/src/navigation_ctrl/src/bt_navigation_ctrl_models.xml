@@ -1,0 +1,16 @@
+<root BTCPP_format="4">
+    <TreeNodesModel>
+        <Action ID="NavCmdGoToPose">
+            <input_port name="x" type="double">The x position of the goal pose</input_port>
+            <input_port name="y" type="double">The y position of the goal pose</input_port>
+            <input_port name="theta" type="double">The orientation of the goal pose</input_port>
+            <input_port name="service_name" type="std::string" default="">Service name</input_port>
+        </Action>
+        <Action ID="NavCmdSetInitPosition">
+            <input_port name="x" type="double">The x position of the initial pose</input_port>
+            <input_port name="y" type="double">The y position of the initial pose</input_port>
+            <input_port name="theta" type="double">The orientation of the initial pose</input_port>
+            <input_port name="service_name" type="std::string" default="">Service name</input_port>
+        </Action>
+    </TreeNodesModel>
+</root>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <root BTCPP_format="4"
-      main_tree_to_execute="GetProductPosition">
+      main_tree_to_execute="Navigate">
   <BehaviorTree ID="GetProductPosition">
     <RetryUntilSuccessful num_attempts="3">
       <Sequence>
@@ -30,6 +30,19 @@
     <Sequence>
       <MoveArmToHome/>
       <GripperOpen/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Navigate">
+    <Sequence name="root_sequence">
+      <NavCmdSetInitPosition x="0.15"
+                             y="0"
+                             theta="0"
+                             service_name="nav_command"/>
+      <NavCmdGoToPose x="0.25"
+                      y="0"
+                      theta="0"
+                      service_name="nav_command"/>
     </Sequence>
   </BehaviorTree>
 
@@ -100,6 +113,26 @@
     <Action ID="GripperClose"/>
     <Action ID="GripperOpen"/>
     <Action ID="MoveArmToHome"/>
+    <Action ID="NavCmdGoToPose">
+      <input_port name="x"
+                  type="double"/>
+      <input_port name="y"
+                  type="double"/>
+      <input_port name="theta"
+                  type="double"/>
+      <input_port name="service_name"
+                  type="std::string">Service name</input_port>
+    </Action>
+    <Action ID="NavCmdSetInitPosition">
+      <input_port name="x"
+                  type="double"/>
+      <input_port name="y"
+                  type="double"/>
+      <input_port name="theta"
+                  type="double"/>
+      <input_port name="service_name"
+                  type="std::string">Service name</input_port>
+    </Action>
     <Action ID="Scan2Position">
       <output_port name="product_positions"
                    type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The median position of the detected products</output_port>

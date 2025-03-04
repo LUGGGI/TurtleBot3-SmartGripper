@@ -2,8 +2,10 @@
 <root BTCPP_format="4" project_name="Project">
     <include path="ros2_ws/src/behavior_trees/move_arm_tree.xml"/>
     <include path="ros2_ws/src/behavior_trees/my_tree.xml"/>
+    <include path="ros2_ws/src/behavior_trees/navigation_ctrl_tree.xml"/>
     <include path="ros2_ws/src/behavior_trees/scan2position_tree.xml"/>
     <include path="ros2_ws/src/behavior_trees/sensor_fusion_tree.xml"/>
+    <include path="ros2_ws/src/navigation_ctrl/src/bt_navigation_ctrl_models.xml"/>
     <include path="ros2_ws/src/open_manipulator_x_control/src/bt_arm_control_models.xml"/>
     <include path="ros2_ws/src/scan2position/src/bt_scan2position_models.xml"/>
     <include path="ros2_ws/src/sensor_fusion/src/bt_sensor_fusion_models.xml"/>
@@ -25,6 +27,18 @@
         <Action ID="GripperClose"/>
         <Action ID="GripperOpen"/>
         <Action ID="MoveArmToHome"/>
+        <Action ID="NavCmdGoToPose">
+            <input_port name="x" type="double"/>
+            <input_port name="y" type="double"/>
+            <input_port name="theta" type="double"/>
+            <input_port name="service_name" type="std::string">Service name</input_port>
+        </Action>
+        <Action ID="NavCmdSetInitPosition">
+            <input_port name="x" type="double"/>
+            <input_port name="y" type="double"/>
+            <input_port name="theta" type="double"/>
+            <input_port name="service_name" type="std::string">Service name</input_port>
+        </Action>
         <Condition ID="PublishPoint">
             <input_port name="product_positions" type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The positions to publish</input_port>
             <input_port name="topic_name" type="std::string">The topic to publish to</input_port>

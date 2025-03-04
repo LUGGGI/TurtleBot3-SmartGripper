@@ -1,13 +1,49 @@
 #include <memory>
-
+#include <string>
+#include <chrono>
 #include <ament_index_cpp/get_package_share_directory.hpp>
 
 #include "rclcpp/rclcpp.hpp"
 
 #include "behaviortree_cpp/bt_factory.h"
 #include "behaviortree_cpp/xml_parsing.h"
+#include "behaviortree_cpp/loggers/groot2_publisher.h"
+#include "behaviortree_cpp/loggers/bt_file_logger_v2.h"
+#include "behaviortree_cpp/loggers/bt_cout_logger.h"
 #include "behaviortree_ros2/tree_execution_server.hpp"
 #include "behaviortree_ros2/plugins.hpp"
+
+class RosBTNode
+{
+  public:
+    /// @brief Construct a new RosBTNode object
+    /// @param path path to the plugin
+    /// @param name name of the node
+    RosBTNode(const std::string& path, const std::string& name)
+    {
+      this->path = path;
+      node_ = rclcpp::Node::make_shared(name);
+      params.nh = node_;
+    }
+    /// @brief Construct a new RosBTNode object with service timeout
+    /// @param path path to the plugin
+    /// @param name name of the node
+    /// @param service_timeout_sec service timeout in seconds
+    /// @param wait_for_server_timeout_sec wait for server timeout in seconds
+    RosBTNode(const std::string& path, const std::string& name, const int service_timeout_sec, const int wait_for_server_timeout_sec)
+    {
+      this->path = path;
+      node_ = rclcpp::Node::make_shared(name);
+      params.nh = node_;
+      params.server_timeout = std::chrono::seconds(service_timeout_sec);
+      params.wait_for_server_timeout = std::chrono::seconds(wait_for_server_timeout_sec);
+    }
+
+    std::string path;
+    BT::RosNodeParams params;
+  private:
+    rclcpp::Node::SharedPtr node_;
+};
 
 
 int main(int argc, char ** argv)
@@ -19,19 +55,36 @@ int main(int argc, char ** argv)
   // get workspace root directory
   std::string ws_root_dir = ament_index_cpp::get_package_share_directory("bt_execution_server");
   ws_root_dir = ws_root_dir.substr(0, ws_root_dir.find("install"));
+
+  // get path to tree
+  std::string tree_path = ws_root_dir + "src/behavior_trees/my_tree.xml";
+
   // get path to plugins and tree
   std::string scan2position_plugins_path = ws_root_dir + "install/scan2position/share/scan2position/bt_plugins/";
   std::string arm_control_plugins_path = ws_root_dir + "install/open_manipulator_x_control/share/open_manipulator_x_control/bt_plugins/";
   std::string sensor_fusion_plugins_path = ws_root_dir + "install/sensor_fusion/share/sensor_fusion/bt_plugins/";
-  std::string tree_path = ws_root_dir + "src/behavior_trees/my_tree.xml";
-  
-  // register ROS BT nodes
-  auto publish_point_node = rclcpp::Node::make_shared("PublishPoint");
-  RegisterRosNode(factory, scan2position_plugins_path + "libbt_publish_point_node_plugin.so", BT::RosNodeParams(publish_point_node));
-  auto subscribe_point_node = rclcpp::Node::make_shared("SubscribePoint");
-  RegisterRosNode(factory, arm_control_plugins_path + "libbt_subscribe_point_node_plugin.so", BT::RosNodeParams(subscribe_point_node));
-  auto get_detection_boxes_node = rclcpp::Node::make_shared("GetDetectionBoxes");
-  RegisterRosNode(factory, sensor_fusion_plugins_path + "libbt_get_detection_boxes_srv_client_plugin.so", BT::RosNodeParams(get_detection_boxes_node));
+
+
+  // register ROS nodes
+  RosBTNode ros_bt_nodes[] = {
+    RosBTNode(
+      scan2position_plugins_path + "libbt_publish_point_node_plugin.so", 
+      "PublishPoint"),
+    RosBTNode(
+      arm_control_plugins_path + "libbt_subscribe_point_node_plugin.so", 
+      "SubscribePoint"),
+    RosBTNode(
+      sensor_fusion_plugins_path + "libbt_get_detection_boxes_srv_client_plugin.so", 
+      "GetDetectionBoxes", 60, 10),
+    RosBTNode(
+      ws_root_dir + "install/navigation_ctrl/share/navigation_ctrl/bt_plugins/libnavigation_ctrl_plugin.so",
+      "NavigationCtrl", 60, 10)
+  };
+
+  for (auto& ros_bt_node : ros_bt_nodes)
+  {
+    RegisterRosNode(factory, ros_bt_node.path, ros_bt_node.params);
+  }
   
   // register custom BT nodes
   factory.registerFromPlugin(scan2position_plugins_path + "libscan2position_plugin.so");
@@ -44,6 +97,12 @@ int main(int argc, char ** argv)
   auto tree = factory.createTreeFromFile(tree_path);
 
   RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Executing Behavior Tree from file: %s", tree_path.c_str());
+
+  const unsigned port = 1667;
+  BT::Groot2Publisher publisher(tree, port);
+
+  BT::FileLogger2 file_logger2(tree, "bt_trace.btlog");
+  BT::StdCoutLogger cout_logger(tree);
 
   tree.tickWhileRunning();
 
