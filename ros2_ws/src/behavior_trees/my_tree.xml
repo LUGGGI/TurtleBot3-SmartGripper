@@ -39,7 +39,16 @@
                              y="0"
                              theta="0"
                              service_name="nav_command"/>
-      <NavCmdGoToPose x="0.25"
+      <Sleep msec="3000"/>
+      <NavCmdGoToPose x="1.55"
+                      y="-0.18"
+                      theta="-2.0"
+                      service_name="nav_command"/>
+      <NavCmdGoToPose x="0.32"
+                      y="-0.53"
+                      theta="-95.3"
+                      service_name="nav_command"/>
+      <NavCmdGoToPose x="0.15"
                       y="0"
                       theta="0"
                       service_name="nav_command"/>

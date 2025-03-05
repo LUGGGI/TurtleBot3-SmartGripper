@@ -34,12 +34,11 @@ class TurtleBot3Navigator(Node):
         if request.command == 'go_to_pose':
             try:
                 self.go_to_pose(request.pose)
+                response.result = True
+                response.message = 'success'
             except (RuntimeError, TypeError) as e:
                 response.result = False
                 response.message = str(e)
-            else:
-                response.result = True
-                response.message = 'success'
             return response
         
         if request.command == 'set_initial_pose':
@@ -89,14 +88,11 @@ class TurtleBot3Navigator(Node):
                 )
 
                 # Some navigation timeout to demo cancellation
-                if Duration.from_msg(feedback.navigation_time) > Duration(seconds=600.0):
+                if Duration.from_msg(feedback.navigation_time) > Duration(seconds=60.0):
                     self.navigator.cancelTask()
+                    self._logger.warning('Cancelling goal due to timeout!')
+                    break
 
-                # Some navigation request change to demo preemption
-                if Duration.from_msg(feedback.navigation_time) > Duration(seconds=18.0):
-                    goal_pose.pose.position.x = 0.0
-                    goal_pose.pose.position.y = 0.0
-                    self.navigator.goToPose(goal_pose)
 
         # Do something depending on the return code
         result = self.navigator.getResult()
@@ -128,7 +124,7 @@ class TurtleBot3Navigator(Node):
         # or this will initialize at the origin of the map and update the costmap with bogus readings.
         # If autostart, you should `waitUntilNav2Active()` instead.
         # print('Activating navigator...')
-        # navigator.lifecycleStartup()
+        # self.navigator.lifecycleStartup()
         self._logger.info('Waiting for navigator to activate...')
         self.navigator.waitUntilNav2Active()
 
@@ -151,7 +147,7 @@ class TurtleBot3Navigator(Node):
         cosy_cosp = 1 - 2 * (q.y * q.y + q.z * q.z)
         yaw = math.atan2(siny_cosp, cosy_cosp)
 
-        return f'x: {pose.position.x}, y: {pose.position.y}, yaw: {yaw}'
+        return f'x: {pose.position.x}, y: {pose.position.y}, yaw: {yaw}; q: ({q.x}, {q.y}, {q.z}, {q.w})'
     
     
     def get_pose_stamped(self, pose: Pose) -> PoseStamped:

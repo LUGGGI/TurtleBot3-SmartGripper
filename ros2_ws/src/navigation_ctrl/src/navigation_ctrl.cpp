@@ -53,17 +53,17 @@ class NavCmdSetInitPosition : public BT::RosServiceNode<NavCommand>
         throw BT::RuntimeError("missing required input [theta]: ", theta.error());
       }
 
-      RCLCPP_INFO(logger(), "Setting initial position: %.2f, %.2f, %.2f", x.value(), y.value(), theta.value());
-
+      
       // create Pose message
       geometry_msgs::msg::Pose pose;
       pose.position.x = x.value();
       pose.position.y = y.value();
       // get the quaternion from theta
       tf2::Quaternion quaternion;
-      quaternion.setRPY(0, 0, theta.value());
+      quaternion.setRPY(0, 0, theta.value() * M_PI / 180);
       pose.orientation = tf2::toMsg(quaternion);
-
+      
+      RCLCPP_INFO(logger(), "Setting initial position: %.2f, %.2f, %.2f; q: (%.2f, %.2f, %.2f, %.2f)", x.value(), y.value(), theta.value(), pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w);
       // set the the request
       request->command = "set_initial_pose";
       request->pose = pose;
@@ -118,17 +118,17 @@ class NavCmdGoToPose : public BT::RosServiceNode<NavCommand>
       if (!theta){
         throw BT::RuntimeError("missing required input [theta]: ", theta.error());
       }
-      RCLCPP_INFO(logger(), "Go to pose: %.2f, %.2f, %.2f", x.value(), y.value(), theta.value());
-
+      
       // create Pose message
       geometry_msgs::msg::Pose pose;
       pose.position.x = x.value();
       pose.position.y = y.value();
       // get the quaternion from theta
       tf2::Quaternion quaternion;
-      quaternion.setRPY(0, 0, theta.value());
+      quaternion.setRPY(0, 0, theta.value() * M_PI / 180);
       pose.orientation = tf2::toMsg(quaternion);
-
+      
+      RCLCPP_INFO(logger(), "Go to pose: %.2f, %.2f, %.2f; q: (%.2f, %.2f, %.2f, %.2f)", x.value(), y.value(), theta.value(), pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w);
       // set the the request
       request->command = "go_to_pose";
       request->pose = pose;
