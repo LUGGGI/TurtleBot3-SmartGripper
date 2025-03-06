@@ -11,12 +11,13 @@ regex1=".*stack smashing detected.*"
 regex2=".*Could not contact service /controller_manager/list_controllers.*"
 
 echo "Starting ros-bringup-monitor..." 
-journalctl -u ros-bringup -f -n 0 |
+journalctl -u turtlebot-bringup -f -n 0 |
 while read line
 do
     if [[ "$line" =~ $regex1 ]] || [[ "$line" =~ $regex2 ]]; then
         printf "Restarting ros bringup because of: "
         echo "$line"
-        systemctl restart ros-bringup
+        systemctl restart turtlebot-bringup
+	      sleep 3
     fi
 done
