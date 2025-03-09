@@ -1,4 +1,5 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# Should be run as root from the project root directory(TurtleBot/)
 
 # Check if the script is run with sudo
 if [ "$EUID" -ne 0 ]; then
@@ -8,6 +9,12 @@ fi
 
 # Directory containing the service files
 SERVICES_DIR="./services"
+
+# Services directory must exist
+if [ ! -d "$SERVICES_DIR" ]; then
+  echo "Services directory does not exist."
+  exit 1
+fi
 
 # Destination directory
 DEST_DIR="/etc/systemd/system"
