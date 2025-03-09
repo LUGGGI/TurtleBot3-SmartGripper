@@ -1,28 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <root BTCPP_format="4"
-      main_tree_to_execute="Navigate">
+      main_tree_to_execute="MovePickPlace">
   <BehaviorTree ID="GetProductPosition">
-    <RetryUntilSuccessful num_attempts="3">
-      <Sequence>
-        <ParallelAll max_failures="1">
-          <Scan2Position product_positions="{product_postitions}"
-                         detection_height="0.18"
-                         number_of_samples="10"/>
-          <RetryUntilSuccessful num_attempts="10">
-            <Fallback>
-              <DetectionBoxesClient detection_boxes="{detection_boxes}"
-                                    service_name="/get_detection_boxes"/>
-              <Delay delay_msec="5000">
-                <AlwaysFailure/>
-              </Delay>
-            </Fallback>
-          </RetryUntilSuccessful>
-        </ParallelAll>
-        <SensorFusion product_point="{product_point}"
-                      product_color="BLUE"
-                      detection_boxes="{detection_boxes}"
-                      product_positions="{product_postitions}"/>
-      </Sequence>
+    <RetryUntilSuccessful num_attempts="5">
+      <Fallback>
+        <Sequence>
+          <ParallelAll max_failures="1">
+            <RetryUntilSuccessful num_attempts="10">
+              <Fallback>
+                <DetectionBoxesClient detection_boxes="{detection_boxes}"
+                                      service_name="/get_detection_boxes"/>
+                <Delay delay_msec="5000">
+                  <AlwaysFailure/>
+                </Delay>
+              </Fallback>
+            </RetryUntilSuccessful>
+            <Scan2Position product_positions="{product_postitions}"
+                           detection_height="0.18"
+                           number_of_samples="10"/>
+          </ParallelAll>
+          <SensorFusion product_point="{product_point}"
+                        product_color="WHITE"
+                        detection_boxes="{detection_boxes}"
+                        product_positions="{product_postitions}"/>
+        </Sequence>
+        <Delay delay_msec="2000">
+          <AlwaysFailure/>
+        </Delay>
+      </Fallback>
     </RetryUntilSuccessful>
   </BehaviorTree>
 
@@ -30,6 +35,44 @@
     <Sequence>
       <MoveArmToHome/>
       <GripperOpen/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="MovePickPlace">
+    <Sequence name="root_squence">
+      <ParallelAll name="init_robot"
+                   max_failures="1">
+        <Sequence>
+          <NavCmdSetInitPosition x="0.15"
+                                 y="0"
+                                 theta="0"
+                                 service_name="nav_command"/>
+        </Sequence>
+        <SubTree ID="InitArm"/>
+      </ParallelAll>
+      <Sequence name="get_product">
+        <NavCmdGoToPose x="1.65"
+                        y="-0.18"
+                        theta="0"
+                        service_name="nav_command"/>
+        <SubTree ID="GetProductPosition"
+                 _autoremap="true"/>
+        <SubTree ID="PickProduct"
+                 _autoremap="true"/>
+      </Sequence>
+      <Sequence name="place_product">
+        <NavCmdGoToPose x="0.32"
+                        y="-0.73"
+                        theta="-95.3"
+                        service_name="nav_command"/>
+        <SubTree ID="PlaceProduct"/>
+      </Sequence>
+      <Sequence name="return_robot_to_init">
+        <NavCmdGoToPose x="0.15"
+                        y="0"
+                        theta="0"
+                        service_name="nav_command"/>
+      </Sequence>
     </Sequence>
   </BehaviorTree>
 
@@ -44,10 +87,12 @@
                       y="-0.18"
                       theta="-2.0"
                       service_name="nav_command"/>
+      <Sleep msec="3000"/>
       <NavCmdGoToPose x="0.32"
-                      y="-0.53"
+                      y="-0.63"
                       theta="-95.3"
                       service_name="nav_command"/>
+      <Sleep msec="3000"/>
       <NavCmdGoToPose x="0.15"
                       y="0"
                       theta="0"
@@ -58,14 +103,18 @@
   <BehaviorTree ID="PickAndPlace">
     <Sequence name="root_sequence">
       <SubTree ID="InitArm"/>
-      <Sequence>
-        <SubTree ID="GetProductPosition"
-                 _autoremap="true"/>
-        <ArmControl goal_point="{product_point}"/>
-        <GripperClose/>
-        <MoveArmToHome/>
-      </Sequence>
+      <SubTree ID="PickProduct"/>
       <SubTree ID="PlaceProduct"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="PickProduct">
+    <Sequence>
+      <SubTree ID="GetProductPosition"
+               _autoremap="true"/>
+      <ArmControl goal_point="{product_point}"/>
+      <GripperClose/>
+      <MoveArmToHome/>
     </Sequence>
   </BehaviorTree>
 

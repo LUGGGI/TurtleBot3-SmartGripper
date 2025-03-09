@@ -35,12 +35,16 @@ class Yolo11Detector(Node):
         )
         if with_picamera:
             # setting up camera
-            self.picam2 = Picamera2()
-            picam2_config = self.picam2.create_still_configuration({"size": (1640, 1232)})
-            self.picam2.align_configuration(picam2_config)
-            self.picam2.configure(picam2_config)
+            self.picam2 = None
+            self.set_up_camera()
         if with_publisher:
-            self.det_image_pub = self.create_publisher(Image, '/ultralytics/detection/image', 10)
+            # set QoS profile, reliability to best effort
+            qos_profile = rclpy.qos.QoSProfile(
+                reliability=rclpy.qos.ReliabilityPolicy.RELIABLE,
+                history=rclpy.qos.HistoryPolicy.KEEP_LAST,
+                depth=1
+            )
+            self.det_image_pub = self.create_publisher(Image, '/ultralytics/detection/image', qos_profile)
 
         if with_subscriber:
             self.image_subscriber = ImageSubscriber()
@@ -129,6 +133,18 @@ class Yolo11Detector(Node):
             detection_boxes.num_boxes += 1
 
         return detection_boxes
+
+    def set_up_camera(self):
+        '''Set up the camera.'''
+        self.picam2 = Picamera2()
+        picam2_config = self.picam2.create_still_configuration({"size": (1640, 1232)})
+        self.picam2.align_configuration(picam2_config)
+        self.picam2.configure(picam2_config)
+        self.picam2.controls.AeEnable = True
+        self.picam2.controls.AwbEnable = True
+        self.picam2.controls.AeConstraintMode = 2
+        self.picam2.controls.Saturation = 1.5
+        self.picam2.start()
 
 
 class ImageSubscriber(Node):
