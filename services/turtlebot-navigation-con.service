@@ -1,0 +1,13 @@
+[Unit]
+After=network-online.target
+Description=Starts the navigation connection node
+
+[Service]
+User=ubuntu
+Group=ubuntu
+ExecStart=/usr/bin/env bash -c 'source $HOME/TurtleBot/setup.bash; ros2 run turtlebot3_navigator turtlebot3_navigator;'
+RemainAfterExit=no
+KillSignal=SIGINT
+
+[Install]
+WantedBy=default.target

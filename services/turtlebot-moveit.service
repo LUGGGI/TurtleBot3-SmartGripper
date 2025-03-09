@@ -1,0 +1,13 @@
+[Unit]
+After=network-online.target
+Description=Starts MoveIt (arm planer)
+
+[Service]
+User=ubuntu
+Group=ubuntu
+ExecStart=/usr/bin/env bash -c 'source $HOME/TurtleBot/setup.bash; ros2 launch turtlebot3_manipulation_moveit_config moveit_core.launch.py;'
+RemainAfterExit=no
+KillSignal=SIGINT
+
+[Install]
+WantedBy=default.target
