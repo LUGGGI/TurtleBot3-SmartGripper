@@ -15,6 +15,9 @@
 # limitations under the License.
 #
 # Author: Darby Lim
+import os
+
+from ament_index_python.packages import get_package_share_directory
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
@@ -38,6 +41,10 @@ def generate_launch_description():
     use_composition = LaunchConfiguration('use_composition')
     use_respawn = LaunchConfiguration('use_respawn')
 
+    # for keepout filter
+    keepout_mask_file = LaunchConfiguration('keepout_mask_file')
+    costmap_filters_demo_dir = get_package_share_directory('nav2_costmap_filters_demo')
+
     map_yaml_file = LaunchConfiguration(
         'map_yaml_file',
         default=PathJoinSubstitution(
@@ -51,11 +58,19 @@ def generate_launch_description():
 
     params_file = LaunchConfiguration(
         'params_file',
+        # default=PathJoinSubstitution(
+        #     [
+        #         FindPackageShare('turtlebot3_manipulation_navigation2'),
+        #         'param',
+        #         'turtlebot3.yaml'
+        #     ]
+        # )
         default=PathJoinSubstitution(
             [
-                FindPackageShare('turtlebot3_manipulation_navigation2'),
-                'param',
-                'turtlebot3.yaml'
+                os.getenv('HOME'),
+                'TurtleBot',
+                'config',
+                'turtlebot3_minifactory.yaml'
             ]
         )
     )
@@ -136,6 +151,22 @@ def generate_launch_description():
                 'use_composition': use_composition,
                 'use_respawn': use_respawn,
             }.items(),
+        ),
+
+        # Add keepout filter
+        DeclareLaunchArgument(
+            'keepout_mask_file',
+            description='Full path to filter mask yaml file to load',
+        ),
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource([costmap_filters_demo_dir, '/launch/costmap_filter_info.launch.py']),
+            launch_arguments={
+                'use_sim_time': use_sim,
+                'autostart': autostart,
+                'params_file': [costmap_filters_demo_dir, '/params/keepout_params.yaml'],
+                'mask': keepout_mask_file,
+                'use_composition': use_composition,
+            }.items()
         ),
 
         Node(

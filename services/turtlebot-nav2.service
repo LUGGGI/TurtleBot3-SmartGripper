@@ -5,7 +5,7 @@ Description=Starts Nav2 (navigation stack)
 [Service]
 User=ubuntu
 Group=ubuntu
-ExecStart=/usr/bin/env bash -c 'source $HOME/TurtleBot/setup.bash; ros2 launch turtlebot3_manipulation_navigation2 navigation2.launch.py map_yaml_file:=$HOME/TurtleBot/map.yaml start_rviz:=false;'
+ExecStart=/usr/bin/env bash -c 'source $HOME/TurtleBot/setup.bash; ros2 launch turtlebot3_manipulation_navigation2 navigation2_minifactory.launch.py map_yaml_file:=$HOME/TurtleBot/map.yaml keepout_mask_file:=$HOME/TurtleBot/map_keepout.yaml start_rviz:=false;'
 RemainAfterExit=no
 KillSignal=SIGINT
 
