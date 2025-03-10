@@ -20,7 +20,7 @@ fi
 for service in "$SERVICES_DIR"/*.service; 
 do
   service_name=$(basename "$service")
-  sudo systemctl status "$service_name"
+  sudo systemctl status "$service_name" --no-pager
   echo "---------------------------------"
   echo ""
 done
