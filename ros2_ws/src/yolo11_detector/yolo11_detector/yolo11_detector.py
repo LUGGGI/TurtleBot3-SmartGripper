@@ -97,7 +97,8 @@ class Yolo11Detector(Node):
 
                     # also publish the annotated image
                     file_location = "/home/" + environ['USER'] +"/TurtleBot/image.jpg"
-                    annotated_img = result.plot(show=False, save=True, filename=file_location)
+                    # annotated_img = result.plot(show=False, save=True, filename=file_location)
+                    annotated_img = result.plot(show=False)
                     self.det_image_pub.publish(ros2_numpy.msgify(Image, annotated_img, encoding="bgr8"))
 
                 det_results_json = result.to_json()
@@ -177,7 +178,7 @@ def main():
     print('Hi from yolo11_detector.')
     rclpy.init()
 
-    yolo11_detector = Yolo11Detector(with_subscriber=True, with_picamera=False, with_publisher=True)
+    yolo11_detector = Yolo11Detector(with_subscriber=False, with_picamera=True, with_publisher=True)
 
     rclpy.spin(yolo11_detector)
     rclpy.shutdown()
