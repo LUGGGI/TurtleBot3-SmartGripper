@@ -20,7 +20,14 @@ fi
 for service in "$SERVICES_DIR"/*.service; 
 do
   service_name=$(basename "$service")
-  sudo systemctl restart "$service_name"
+  sudo systemctl stop "$service_name"
+done
+
+# Start all the services that are in services directory
+for service in "$SERVICES_DIR"/*.service; 
+do
+  service_name=$(basename "$service")
+  sudo systemctl start "$service_name"
 done
 
 echo "All services have been started."
