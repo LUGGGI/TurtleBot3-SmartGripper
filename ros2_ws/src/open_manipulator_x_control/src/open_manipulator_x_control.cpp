@@ -66,9 +66,9 @@ class ArmControl
     
             move_group_interface->startStateMonitor();
             // set orientation tolerance
-            move_group_interface->setGoalOrientationTolerance(0.002);
+            move_group_interface->setGoalOrientationTolerance(0.005);
     
-            move_group_interface->setPlanningTime(10);
+            move_group_interface->setPlanningTime(20);
             // move_group_interface->setNumPlanningAttempts(10);
         }
 

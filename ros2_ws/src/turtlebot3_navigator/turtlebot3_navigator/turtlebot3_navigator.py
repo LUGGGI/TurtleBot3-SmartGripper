@@ -88,7 +88,7 @@ class TurtleBot3Navigator(Node):
                 )
 
                 # Some navigation timeout to demo cancellation
-                if Duration.from_msg(feedback.navigation_time) > Duration(seconds=60.0):
+                if Duration.from_msg(feedback.navigation_time) > Duration(seconds=120.0):
                     self.navigator.cancelTask()
                     self._logger.warning('Cancelling goal due to timeout!')
                     break
