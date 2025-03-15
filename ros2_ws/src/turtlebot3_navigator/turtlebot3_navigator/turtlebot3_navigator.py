@@ -34,9 +34,15 @@ class TurtleBot3Navigator(Node):
         if request.command == 'go_to_pose':
             try:
                 self.go_to_pose(request.pose)
+                self._logger.info('Navigation to ' + self.get_pose_as_formatted_str(request.pose) + ' succeeded.')
                 response.result = True
                 response.message = 'success'
             except (RuntimeError, TypeError) as e:
+                self._logger.error('Navigation failed with Error: ' + str(e))
+                response.result = False
+                response.message = str(e)
+            except TimeoutError as e:
+                self._logger.warning('Navigation timed out with Error: ' + str(e))
                 response.result = False
                 response.message = str(e)
             return response
@@ -60,6 +66,7 @@ class TurtleBot3Navigator(Node):
             
         Raises:
             RuntimeError: If the goal was canceled or failed.
+            TimeoutError: If the goal was canceled due to a timeout.
         '''
         goal_pose = self.get_pose_stamped(pose)
 
@@ -97,15 +104,12 @@ class TurtleBot3Navigator(Node):
         # Do something depending on the return code
         result = self.navigator.getResult()
         if result == TaskResult.SUCCEEDED:
-            self._logger.info('Goal succeeded!')
+            return
         elif result == TaskResult.CANCELED:
-            self._logger.warning('Goal was canceled!')
-            raise RuntimeError('Goal was canceled!')
+            raise TimeoutError('Goal was canceled!')
         elif result == TaskResult.FAILED:
-            self._logger.error('Goal failed!')
             raise RuntimeError('Goal failed!')
-        else:
-            self._logger.error('Goal has an invalid return status!')   
+        else: 
             raise RuntimeError('Goal has an invalid return status!')
         
 

@@ -143,9 +143,11 @@ class NavCmdGoToPose : public BT::RosServiceNode<NavCommand>
           RCLCPP_INFO(logger(), "Go to pose successful");
           return BT::NodeStatus::SUCCESS;
         }
+        RCLCPP_ERROR(logger(), "Error with go to pose command: %s", response->message.c_str());
+        return BT::NodeStatus::FAILURE;
       }
-      RCLCPP_ERROR(logger(), "Error with go to pose command: %s", response->message.c_str());
-      return BT::NodeStatus::FAILURE;
+      RCLCPP_ERROR(logger(), "Empty response received");
+        return BT::NodeStatus::FAILURE;
     }
 };
 
@@ -167,8 +169,8 @@ int main(int argc, char ** argv)
   BT::RosNodeParams params(navigation_ctrl_node);
   params.server_timeout = std::chrono::seconds(60);
   params.wait_for_server_timeout = std::chrono::seconds(10);
-  factory.registerNodeType<NavCmdSetInitPosition>("NavigationCtrl", params);
-  factory.registerNodeType<NavCmdGoToPose>("NavigationCtrl", params);
+  factory.registerNodeType<NavCmdSetInitPosition>("NavCmdSetInitPosition", params);
+  factory.registerNodeType<NavCmdGoToPose>("NavCmdGoToPose", params);
 
   // create TreeNode model for Groot and save to file
   std::ofstream file("/home/ros/TurtleBot/ros2_ws/src/navigation_ctrl/src/bt_navigation_ctrl_models.xml");
