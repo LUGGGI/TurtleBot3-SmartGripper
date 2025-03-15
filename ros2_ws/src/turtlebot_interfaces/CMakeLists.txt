@@ -27,6 +27,8 @@ endif()
 find_package(rosidl_default_generators REQUIRED)
 rosidl_generate_interfaces(${PROJECT_NAME}
   "action/BoxDetection.action"
+  "action/NavSetInitPose.action"
+  "action/NavGoToPose.action"
   "srv/DetectionBoxes.srv"
   "srv/NavCommand.srv"
   "msg/DetectionBox.msg"

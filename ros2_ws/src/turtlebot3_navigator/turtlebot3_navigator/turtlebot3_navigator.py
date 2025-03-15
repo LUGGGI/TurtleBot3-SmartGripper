@@ -4,16 +4,21 @@ from time import sleep
 
 import rclpy
 from rclpy.node import Node
+from rclpy.action import ActionServer
+from rclpy.action.server import ServerGoalHandle
 from rclpy.duration import Duration
 
 from geometry_msgs.msg import PoseStamped, Pose
 from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
 
 from turtlebot_interfaces.srv import NavCommand
+from turtlebot_interfaces.action import NavSetInitPose, NavGoToPose
 
 """
 Basic navigation demo to go to pose.
 """
+DEBUG = True
+MAX_NAVIGATION_TIME = 120.0
 
 class TurtleBot3Navigator(Node):
     def __init__(self):
@@ -23,81 +28,157 @@ class TurtleBot3Navigator(Node):
         self._logger = self.get_logger()
 
         self._logger.info('Creating nav_command service...')
-        self._service = self.create_service(
-            NavCommand,
-            'nav_command',
-            self.nav_command_callback
+        # self._service = self.create_service(
+        #     NavCommand,
+        #     'nav_command',
+        #     self.nav_command_callback
+        # )
+        self._nav_set_init_pose_action = ActionServer(
+            self,
+            NavSetInitPose,
+            'nav_set_init_pose',
+            self.nav_set_init_pose_callback
+        )
+        self._nav_go_to_pose_action = ActionServer(
+            self,
+            NavGoToPose,
+            'nav_go_to_pose',
+            self.nav_go_to_pose_callback
         )
 
 
-    def nav_command_callback(self, request, response):
-        if request.command == 'go_to_pose':
+    def nav_set_init_pose_callback(self, goal_handle: ServerGoalHandle):
+        self._logger.info('Setting initial pose to ' + self.get_pose_as_formatted_str(goal_handle.request.pose))   
+
+        result = NavSetInitPose.Result()
+
+        if DEBUG == True:
+            feedback_msg = 'DEBUG: Waiting for navigator to activate...'
+            self._logger.info(feedback_msg)
+            goal_handle.publish_feedback(NavSetInitPose.Feedback(feedback_msg=feedback_msg))
+            sleep(1.0)
+
+            feedback_msg = 'DEBUG: Navigator activated!'
+            self._logger.info(feedback_msg)
+            goal_handle.publish_feedback(NavSetInitPose.Feedback(feedback_msg=feedback_msg))
+
+            result.success = True
+            result.result_msg = 'DEBUG: Initial pose set'
+            self._logger.info(result.result_msg)
+            goal_handle.succeed()
+        else:
             try:
-                self.go_to_pose(request.pose)
-                self._logger.info('Navigation to ' + self.get_pose_as_formatted_str(request.pose) + ' succeeded.')
-                response.result = True
-                response.message = 'success'
+                initial_pose = self.get_pose_stamped(goal_handle.request.pose)
+
+                self.navigator.setInitialPose(initial_pose)
+
+                # Activate navigation, if not autostarted. This should be called after setInitialPose()
+                # or this will initialize at the origin of the map and update the costmap with bogus readings.
+                # If autostart, you should `waitUntilNav2Active()` instead.
+                # print('Activating navigator...')
+                # self.navigator.lifecycleStartup()
+                feedback_msg = 'Waiting for navigator to activate...'
+                self._logger.info(feedback_msg)
+                goal_handle.publish_feedback(NavSetInitPose.Feedback(feedback_msg=feedback_msg))
+
+
+                self.navigator.waitUntilNav2Active()
+                feedback_msg = 'Navigator activated!'
+                self._logger.info(feedback_msg)
+                goal_handle.publish_feedback(NavSetInitPose.Feedback(feedback_msg=feedback_msg))
+                
+                # If desired, you can change or load the map as well
+                # self.navigator.changeMap('/home/ros/TurtleBot/map.yaml')
+                result.success = True
+                result.result_msg = 'Initial pose set'
+                self._logger.info(result.result_msg)
+                goal_handle.succeed()
+            except Exception as e:
+                result.success = False
+                result.result_msg = f'Failed to set initial pose: {e}'
+                self._logger.error(result.result_msg)
+                goal_handle.abort()
+
+        return result
+
+
+    def nav_go_to_pose_callback(self, goal_handle: ServerGoalHandle):
+        self._logger.info(f'Going to pose: {self.get_pose_as_formatted_str(goal_handle.request.pose)}...')
+
+        result = NavGoToPose.Result()
+
+        if DEBUG == True:
+            for i in range(10):
+                feedback_msg = f'DEBUG: Estimated time remaining: {10 - i} s'
+                self._logger.info(feedback_msg)
+                goal_handle.publish_feedback(NavGoToPose.Feedback(feedback_msg=feedback_msg))
+                sleep(1.0)
+            result.success = True
+            result.result_msg = f'DEBUG: Navigation to {self.get_pose_as_formatted_str(goal_handle.request.pose)} succeeded.'
+            self._logger.info(result.result_msg)
+            goal_handle.succeed()
+        else:
+            self.set_initial_pose(goal_handle.request.pose)
+            result.success = True
+            result.result_msg = f'Navigation to {self.get_pose_as_formatted_str(goal_handle.request.pose)} succeeded.'
+
+            try:
+                self.go_to_pose(goal_handle)
+                result.success = True
+                result.result_msg = f'Navigation to {self.get_pose_as_formatted_str(goal_handle.request.pose)} succeeded.'
+                self._logger.info(result.result_msg)
+                goal_handle.succeed()
             except (RuntimeError, TypeError) as e:
-                self._logger.error('Navigation failed with Error: ' + str(e))
-                response.result = False
-                response.message = str(e)
+                result.success = False
+                result.result_msg = f'Navigation to {self.get_pose_as_formatted_str(goal_handle.request.pose)} failed with: {e}'
+                self._logger.error(result.result_msg)
+                goal_handle.abort()
             except TimeoutError as e:
-                self._logger.warning('Navigation timed out with Error: ' + str(e))
-                response.result = False
-                response.message = str(e)
-            return response
-        
-        if request.command == 'set_initial_pose':
-            self.set_initial_pose(request.pose)
-            response.result = True
-            response.message = 'initial pose set'
-            return response
-        
-        response.result = False
-        response.message = 'Invalid command: ' + request.command
-        return response
+                result.success = False
+                result.result_msg = f'Navigation to {self.get_pose_as_formatted_str(goal_handle.request.pose)} timed out with: {e}'
+                self._logger.error(result.result_msg)
+                goal_handle.canceled()
+            
+        return result
         
     
-    def go_to_pose(self, pose):
+    def go_to_pose(self, goal_handle: ServerGoalHandle):
         '''Navigate to a pose.
         
         Args:
-            pose: The pose to navigate to.
+            goal_handle: The goal handle to get pose, send feedback and result messages.
             
         Raises:
             RuntimeError: If the goal was canceled or failed.
             TimeoutError: If the goal was canceled due to a timeout.
         '''
-        goal_pose = self.get_pose_stamped(pose)
-
-        self._logger.info('Going to ' + self.get_pose_as_formatted_str(pose))    
+        goal_pose = self.get_pose_stamped(goal_handle.request.pose)
         self.navigator.goToPose(goal_pose)
         
         i = 0
         while not self.navigator.isTaskComplete():
-            ################################################
-            #
-            # Implement some code here for your application!
-            #
-            ################################################
-
             # Do something with the feedback
             i = i + 1
             feedback = self.navigator.getFeedback()
             if feedback and i % 5 == 0:
-                self._logger.info(
+                estimated_time_remaining_msg = str(
                     'Estimated time of arrival: '
                     + '{0:.0f}'.format(
                         Duration.from_msg(feedback.estimated_time_remaining).nanoseconds
                         / 1e9
                     )
-                    + ' seconds.'
+                    + ' s'
                 )
+                self._logger.info(estimated_time_remaining_msg)
+                goal_handle.publish_feedback(NavGoToPose.Feedback(feedback_msg=estimated_time_remaining_msg))
+                
 
                 # Some navigation timeout to demo cancellation
-                if Duration.from_msg(feedback.navigation_time) > Duration(seconds=120.0):
+                if Duration.from_msg(feedback.navigation_time) > Duration(seconds=MAX_NAVIGATION_TIME):
                     self.navigator.cancelTask()
-                    self._logger.warning('Cancelling goal due to timeout!')
+                    msg = 'Cancelling goal due to timeout!'
+                    self._logger.warning(msg)
+                    goal_handle.publish_feedback(NavGoToPose.Feedback(feedback_msg=msg))
                     break
 
 
@@ -112,31 +193,6 @@ class TurtleBot3Navigator(Node):
         else: 
             raise RuntimeError('Goal has an invalid return status!')
         
-
-    def set_initial_pose(self, pose):
-        '''Set the initial pose of the robot.
-        
-        Args:
-            pose: The initial pose.
-        '''
-        initial_pose = self.get_pose_stamped(pose)
-
-        self._logger.info('Setting initial pose to ' + self.get_pose_as_formatted_str(pose))
-        self.navigator.setInitialPose(initial_pose)
-
-        # Activate navigation, if not autostarted. This should be called after setInitialPose()
-        # or this will initialize at the origin of the map and update the costmap with bogus readings.
-        # If autostart, you should `waitUntilNav2Active()` instead.
-        # print('Activating navigator...')
-        # self.navigator.lifecycleStartup()
-        self._logger.info('Waiting for navigator to activate...')
-        self.navigator.waitUntilNav2Active()
-
-        self._logger.info('Navigator activated!')
-        
-        # If desired, you can change or load the map as well
-        # self.navigator.changeMap('/home/ros/TurtleBot/map.yaml')
-
 
     def get_pose_as_formatted_str(self, pose: Pose) -> str:
         '''Convert a Pose to a formatted string.
