@@ -5,7 +5,7 @@ Description=Starts MoveIt (arm planer)
 [Service]
 User=ubuntu
 Group=ubuntu
-ExecStart=/usr/bin/env bash -c 'source $HOME/TurtleBot/setup.bash; ros2 launch turtlebot3_manipulation_moveit_config moveit_group.launch.py;'
+ExecStart=/usr/bin/env bash -c 'source $HOME/TurtleBot/setup.bash; ros2 launch turtlebot3_manipulation_moveit_config move_group.launch.py;'
 RemainAfterExit=no
 KillSignal=SIGINT
 
