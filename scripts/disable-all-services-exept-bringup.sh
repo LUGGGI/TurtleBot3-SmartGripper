@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Should be run as root from the project root directory(TurtleBot/)
 bringup_service_name="turtlebot_bringup"
+bringup_monitor_service_name="turtlebot_bringup_monitor"
 
 # Check if the script is run with sudo
 if [ "$EUID" -ne 0 ]; then
@@ -24,7 +25,7 @@ sudo systemctl daemon-reload
 for service in "$SERVICES_DIR"/*.service; 
 do
   service_name=$(basename "$service")
-  if [ "$service_name" == "$bringup_service_name" ]; then
+  if [ "$service_name" == "$bringup_service_name" ] || [ "$service_name" == "$bringup_monitor_service_name" ]; then
     continue
   fi
   sudo systemctl disable "$service_name"
