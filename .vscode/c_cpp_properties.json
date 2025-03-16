@@ -5,7 +5,9 @@
             "includePath": [
                 "${workspaceFolder}/**",
                 "/opt/ros/humble/include/**",
-                "/usr/include/eigen3"
+                "/usr/include/eigen3",
+                "/opt/ros/humble/include/rclcpp_action",
+                "/opt/ros/humble/include/rcl_action"
             ],
             "defines": [],
             "compilerPath": "/usr/bin/gcc",
