@@ -27,7 +27,7 @@ class TurtleBot3Navigator(Node):
 
         self._logger = self.get_logger()
 
-        self._logger.info('Creating nav_command service...')
+        self._logger.info('Creating navigator actions...')
         # self._service = self.create_service(
         #     NavCommand,
         #     'nav_command',
@@ -47,6 +47,7 @@ class TurtleBot3Navigator(Node):
         )
 
 
+
     def nav_set_init_pose_callback(self, goal_handle: ServerGoalHandle):
         self._logger.info('Setting initial pose to ' + self.get_pose_as_formatted_str(goal_handle.request.pose))   
 
@@ -62,7 +63,6 @@ class TurtleBot3Navigator(Node):
             self._logger.info(feedback_msg)
             goal_handle.publish_feedback(NavSetInitPose.Feedback(feedback_msg=feedback_msg))
 
-            result.success = True
             result.result_msg = 'DEBUG: Initial pose set'
             self._logger.info(result.result_msg)
             goal_handle.succeed()
@@ -89,12 +89,10 @@ class TurtleBot3Navigator(Node):
                 
                 # If desired, you can change or load the map as well
                 # self.navigator.changeMap('/home/ros/TurtleBot/map.yaml')
-                result.success = True
                 result.result_msg = 'Initial pose set'
                 self._logger.info(result.result_msg)
                 goal_handle.succeed()
             except Exception as e:
-                result.success = False
                 result.result_msg = f'Failed to set initial pose: {e}'
                 self._logger.error(result.result_msg)
                 goal_handle.abort()
@@ -113,28 +111,23 @@ class TurtleBot3Navigator(Node):
                 self._logger.info(feedback_msg)
                 goal_handle.publish_feedback(NavGoToPose.Feedback(feedback_msg=feedback_msg))
                 sleep(1.0)
-            result.success = True
             result.result_msg = f'DEBUG: Navigation to {self.get_pose_as_formatted_str(goal_handle.request.pose)} succeeded.'
             self._logger.info(result.result_msg)
             goal_handle.succeed()
         else:
             self.set_initial_pose(goal_handle.request.pose)
-            result.success = True
             result.result_msg = f'Navigation to {self.get_pose_as_formatted_str(goal_handle.request.pose)} succeeded.'
 
             try:
                 self.go_to_pose(goal_handle)
-                result.success = True
                 result.result_msg = f'Navigation to {self.get_pose_as_formatted_str(goal_handle.request.pose)} succeeded.'
                 self._logger.info(result.result_msg)
                 goal_handle.succeed()
             except (RuntimeError, TypeError) as e:
-                result.success = False
                 result.result_msg = f'Navigation to {self.get_pose_as_formatted_str(goal_handle.request.pose)} failed with: {e}'
                 self._logger.error(result.result_msg)
                 goal_handle.abort()
             except TimeoutError as e:
-                result.success = False
                 result.result_msg = f'Navigation to {self.get_pose_as_formatted_str(goal_handle.request.pose)} timed out with: {e}'
                 self._logger.error(result.result_msg)
                 goal_handle.canceled()

@@ -14,6 +14,8 @@ option(BUILD_PLUGIN "Build the plugin version" ON)
 set(dependencies
   rclcpp
   geometry_msgs
+  nav2_msgs
+  builtin_interfaces
   tf2
   tf2_geometry_msgs
   behaviortree_cpp

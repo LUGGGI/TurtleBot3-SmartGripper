@@ -4,7 +4,6 @@
 geometry_msgs/Pose pose
 ---
 # Result
-bool success
 string result_msg
 ---
 # Feedback
