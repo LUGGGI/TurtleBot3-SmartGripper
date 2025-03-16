@@ -2,7 +2,7 @@
     <TreeNodesModel>
         <Action ID="DetectionBoxesClient">
             <output_port name="detection_boxes" type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The received detection boxes</output_port>
-            <input_port name="service_name" type="std::string" default="">Service name</input_port>
+            <input_port name="action_name" type="std::string" default="">Action server name</input_port>
         </Action>
         <Action ID="SensorFusion">
             <output_port name="product_point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The positions of the selected product</output_port>

@@ -6,20 +6,20 @@
       <NavCmdSetInitPosition x="0.15"
                              y="0"
                              theta="0"
-                             action_name="/nav_set_init_pose"/>
+                             action_name="/nav_set_init_position"/>
       <NavCmdGoToPose x="2.44"
                       y="-0.05"
                       theta="-90.0"
                       action_name="/nav_go_to_pose"/>
       <NavCmdDriveOnHeading distance="0.20"
-                            speed="0.05"
+                            speed="0.10"
                             time_allowance="20"
                             action_name="/drive_on_heading"/>
       <NavCmdBackUp distance="0.20"
-                    speed="0.05"
+                    speed="0.10"
                     time_allowance="20"
                     action_name="/backup"/>
-      <NavSpin target_yaw="-90.0"
+      <NavSpin target_yaw="90.0"
                time_allowance="20"
                action_name="/spin"/>
     </Sequence>

@@ -1,5 +1,0 @@
-string command
-geometry_msgs/Pose pose
----
-bool result
-string message

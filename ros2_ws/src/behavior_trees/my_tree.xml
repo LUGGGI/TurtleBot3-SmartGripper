@@ -6,18 +6,18 @@
       <Fallback>
         <Sequence>
           <ParallelAll max_failures="1">
+            <Scan2Position product_positions="{product_postitions}"
+                           detection_height="0.18"
+                           number_of_samples="10"/>
             <RetryUntilSuccessful num_attempts="10">
               <Fallback>
                 <DetectionBoxesClient detection_boxes="{detection_boxes}"
-                                      service_name="/get_detection_boxes"/>
+                                      action_name="/detection_get_boxes"/>
                 <Delay delay_msec="5000">
                   <AlwaysFailure/>
                 </Delay>
               </Fallback>
             </RetryUntilSuccessful>
-            <Scan2Position product_positions="{product_postitions}"
-                           detection_height="0.18"
-                           number_of_samples="10"/>
           </ParallelAll>
           <SensorFusion product_point="{product_point}"
                         product_color="WHITE"
@@ -32,46 +32,52 @@
   </BehaviorTree>
 
   <BehaviorTree ID="InitArm">
-    <Sequence>
-      <MoveArmToHome/>
-      <GripperOpen/>
-    </Sequence>
+    <RetryUntilSuccessful num_attempts="3">
+      <Sequence>
+        <MoveArmToHome/>
+        <GripperOpen/>
+      </Sequence>
+    </RetryUntilSuccessful>
   </BehaviorTree>
 
   <BehaviorTree ID="MovePickPlace">
     <Sequence name="root_squence">
       <ParallelAll name="init_robot"
                    max_failures="1">
-        <Sequence>
-          <NavCmdSetInitPosition x="0.15"
-                                 y="0"
-                                 theta="0"
-                                 service_name="nav_command"/>
-        </Sequence>
         <SubTree ID="InitArm"/>
+        <NavCmdSetInitPosition x="0.15"
+                               y="0"
+                               theta="0"
+                               action_name=""/>
       </ParallelAll>
       <Sequence name="get_product">
-        <NavCmdGoToPose x="1.65"
-                        y="-0.18"
-                        theta="0"
-                        service_name="nav_command"/>
+        <RetryUntilSuccessful num_attempts="3">
+          <NavCmdGoToPose x="1.65"
+                          y="-0.18"
+                          theta="0"
+                          action_name=""/>
+        </RetryUntilSuccessful>
         <SubTree ID="GetProductPosition"
                  _autoremap="true"/>
         <SubTree ID="PickProduct"
                  _autoremap="true"/>
       </Sequence>
       <Sequence name="place_product">
-        <NavCmdGoToPose x="0.32"
-                        y="-0.73"
-                        theta="-95.3"
-                        service_name="nav_command"/>
+        <RetryUntilSuccessful num_attempts="3">
+          <NavCmdGoToPose x="0.32"
+                          y="-0.73"
+                          theta="-95.3"
+                          action_name=""/>
+        </RetryUntilSuccessful>
         <SubTree ID="PlaceProduct"/>
       </Sequence>
       <Sequence name="return_robot_to_init">
-        <NavCmdGoToPose x="0.15"
-                        y="0"
-                        theta="0"
-                        service_name="nav_command"/>
+        <RetryUntilSuccessful num_attempts="3">
+          <NavCmdGoToPose x="0.15"
+                          y="0"
+                          theta="0"
+                          action_name=""/>
+        </RetryUntilSuccessful>
       </Sequence>
     </Sequence>
   </BehaviorTree>
@@ -81,22 +87,22 @@
       <NavCmdSetInitPosition x="0.15"
                              y="0"
                              theta="0"
-                             service_name="nav_command"/>
+                             action_name="/nav_set_init_position"/>
       <Sleep msec="3000"/>
       <NavCmdGoToPose x="1.55"
                       y="-0.18"
                       theta="-2.0"
-                      service_name="nav_command"/>
+                      action_name="/nav_go_to_pose"/>
       <Sleep msec="3000"/>
       <NavCmdGoToPose x="0.32"
                       y="-0.63"
                       theta="-95.3"
-                      service_name="nav_command"/>
+                      action_name="/nav_go_to_pose"/>
       <Sleep msec="3000"/>
       <NavCmdGoToPose x="0.15"
                       y="0"
                       theta="0"
-                      service_name="nav_command"/>
+                      action_name="/nav_go_to_pose"/>
     </Sequence>
   </BehaviorTree>
 
@@ -165,31 +171,31 @@
     <Action ID="DetectionBoxesClient">
       <output_port name="detection_boxes"
                    type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The received detection boxes</output_port>
-      <input_port name="service_name"
-                  type="std::string">Service name</input_port>
+      <input_port name="action_name"
+                  type="std::string">Action server name</input_port>
     </Action>
     <Action ID="GripperClose"/>
     <Action ID="GripperOpen"/>
     <Action ID="MoveArmToHome"/>
     <Action ID="NavCmdGoToPose">
       <input_port name="x"
-                  type="double"/>
+                  type="double">The x position of the goal pose</input_port>
       <input_port name="y"
-                  type="double"/>
+                  type="double">The y position of the goal pose</input_port>
       <input_port name="theta"
-                  type="double"/>
-      <input_port name="service_name"
-                  type="std::string">Service name</input_port>
+                  type="double">The orientation of the goal pose</input_port>
+      <input_port name="action_name"
+                  type="std::string">Action server name</input_port>
     </Action>
     <Action ID="NavCmdSetInitPosition">
       <input_port name="x"
-                  type="double"/>
+                  type="double">The x position of the initial pose</input_port>
       <input_port name="y"
-                  type="double"/>
+                  type="double">The y position of the initial pose</input_port>
       <input_port name="theta"
-                  type="double"/>
-      <input_port name="service_name"
-                  type="std::string">Service name</input_port>
+                  type="double">The orientation of the initial pose</input_port>
+      <input_port name="action_name"
+                  type="std::string">Action server name</input_port>
     </Action>
     <Action ID="Scan2Position">
       <output_port name="product_positions"

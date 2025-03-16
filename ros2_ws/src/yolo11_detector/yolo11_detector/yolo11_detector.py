@@ -4,12 +4,14 @@ import json
 
 import rclpy
 from rclpy.node import Node
+from rclpy.action import ActionServer
+from rclpy.action.server import ServerGoalHandle
 from sensor_msgs.msg import Image
 
 import ros2_numpy
 from ultralytics import YOLO
 
-from turtlebot_interfaces.srv import DetectionBoxes
+from turtlebot_interfaces.action import DetGetBoxes
 from turtlebot_interfaces.msg import DetectionBox
 
 try:
@@ -28,10 +30,11 @@ class Yolo11Detector(Node):
 
         self.detection_model = YOLO("/home/" + environ['USER'] + "/TurtleBot/ros2_ws/src/yolo11_detector/yolo11_detector/model_v3n_ncnn_model", task='detect')
 
-        self.service = self.create_service(
-            DetectionBoxes,
-            'get_detection_boxes',
-            self.box_detection_callback
+        self.action_server = ActionServer(
+            self,
+            DetGetBoxes,
+            'detection_get_boxes',
+            self.det_get_boxes_callback
         )
         if with_picamera:
             # setting up camera
@@ -52,14 +55,16 @@ class Yolo11Detector(Node):
         self.detect(with_test_img=True)
         self.logger.info("Yolo11Detector initiated")
 
-    def box_detection_callback(self, request, response):
-        '''Callback for the service.'''
-        self.logger.info("Received service request, detecting boxes...")
-        det_boxes = self.convert_to_detection_boxes(self.detect())
-        response.num_boxes = det_boxes.num_boxes
-        response.boxes = det_boxes.boxes
-        return response
+    def det_get_boxes_callback(self, goal_handle: ServerGoalHandle):
+        '''Callback for the action server.'''
+        self.logger.info("Received action goal, detecting boxes...")
+        result = self.convert_to_detection_boxes(self.detect())
 
+        if result.num_boxes == 0:
+            goal_handle.abort()
+        else:
+            goal_handle.succeed()
+        return result
 
     def detect(self, with_test_img=False) -> str:
         '''Detect objects in an image.
@@ -110,18 +115,18 @@ class Yolo11Detector(Node):
             return ""
 
 
-    def convert_to_detection_boxes(self, det_result_json: str) -> DetectionBoxes:
+    def convert_to_detection_boxes(self, det_result_json: str) -> DetGetBoxes.Result:
         '''Convert the detection result in JSON format to DetectionBoxes.
         
         Args:
             det_result_json: The detection result in JSON format.
             
         Returns:
-            The detection result in DetectionBoxes format.
+            The detection result in DetGetBoxes.Result format.
         '''
         
         json_dict = json.loads(det_result_json)
-        detection_boxes = DetectionBoxes.Response()
+        detection_boxes = DetGetBoxes.Result()
         detection_boxes.num_boxes = 0
         for detection in json_dict:
             detection_box = DetectionBox()

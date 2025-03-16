@@ -2,6 +2,7 @@
 <root BTCPP_format="4" project_name="Project">
     <include path="ros2_ws/src/behavior_trees/move_arm_tree.xml"/>
     <include path="ros2_ws/src/behavior_trees/my_tree.xml"/>
+    <include path="ros2_ws/src/behavior_trees/my_tree_mf.xml"/>
     <include path="ros2_ws/src/behavior_trees/navigation_ctrl_tree.xml"/>
     <include path="ros2_ws/src/behavior_trees/scan2position_tree.xml"/>
     <include path="ros2_ws/src/behavior_trees/sensor_fusion_tree.xml"/>
@@ -22,22 +23,39 @@
         </Action>
         <Action ID="DetectionBoxesClient">
             <output_port name="detection_boxes" type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The received detection boxes</output_port>
-            <input_port name="service_name" type="std::string">Service name</input_port>
+            <input_port name="action_name" type="std::string">Action server name</input_port>
         </Action>
         <Action ID="GripperClose"/>
         <Action ID="GripperOpen"/>
         <Action ID="MoveArmToHome"/>
+        <Action ID="NavCmdBackUp">
+            <input_port name="distance" type="float">The distance to back up in m</input_port>
+            <input_port name="speed" type="float">The speed to back up at</input_port>
+            <input_port name="time_allowance" type="int">The time allowed to reach the goal in seconds</input_port>
+            <input_port name="action_name" type="std::string">Action server name</input_port>
+        </Action>
+        <Action ID="NavCmdDriveOnHeading">
+            <input_port name="distance" type="float">The distance to drive to in m</input_port>
+            <input_port name="speed" type="float">The speed to drive at</input_port>
+            <input_port name="time_allowance" type="int">The time allowed to reach the goal in seconds</input_port>
+            <input_port name="action_name" type="std::string">Action server name</input_port>
+        </Action>
         <Action ID="NavCmdGoToPose">
-            <input_port name="x" type="double"/>
-            <input_port name="y" type="double"/>
-            <input_port name="theta" type="double"/>
-            <input_port name="service_name" type="std::string">Service name</input_port>
+            <input_port name="x" type="double">The x position of the goal pose</input_port>
+            <input_port name="y" type="double">The y position of the goal pose</input_port>
+            <input_port name="theta" type="double">The orientation of the goal pose</input_port>
+            <input_port name="action_name" type="std::string">Action server name</input_port>
         </Action>
         <Action ID="NavCmdSetInitPosition">
-            <input_port name="x" type="double"/>
-            <input_port name="y" type="double"/>
-            <input_port name="theta" type="double"/>
-            <input_port name="service_name" type="std::string">Service name</input_port>
+            <input_port name="x" type="double">The x position of the initial pose</input_port>
+            <input_port name="y" type="double">The y position of the initial pose</input_port>
+            <input_port name="theta" type="double">The orientation of the initial pose</input_port>
+            <input_port name="action_name" type="std::string">Action server name</input_port>
+        </Action>
+        <Action ID="NavSpin">
+            <input_port name="target_yaw" type="float">The angular distance to spin in degrees</input_port>
+            <input_port name="time_allowance" type="int">The time allowed to reach the goal in seconds</input_port>
+            <input_port name="action_name" type="std::string">Action server name</input_port>
         </Action>
         <Condition ID="PublishPoint">
             <input_port name="product_positions" type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The positions to publish</input_port>

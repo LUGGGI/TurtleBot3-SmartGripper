@@ -3,7 +3,7 @@
   <BehaviorTree ID="MainTree">
     <Sequence name="root_sequence">
       <DetectionBoxesClient detection_boxes="{detection_boxes}"
-                            service_name="get_detection_boxes"/>
+                            action_name="/detection_get_boxes"/>
       <SensorFusion product_point="{product_position}"
                     product_color="WHITE"
                     detection_boxes="{detection_boxes}"
@@ -16,8 +16,8 @@
     <Action ID="DetectionBoxesClient">
       <output_port name="detection_boxes"
                    type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The received detection boxes</output_port>
-      <input_port name="service_name"
-                  type="std::string">Service name</input_port>
+      <input_port name="action_name"
+                  type="std::string">Action server name</input_port>
     </Action>
     <Action ID="SensorFusion">
       <output_port name="product_point"

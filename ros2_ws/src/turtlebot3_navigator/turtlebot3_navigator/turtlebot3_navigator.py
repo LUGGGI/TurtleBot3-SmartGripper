@@ -11,7 +11,6 @@ from rclpy.duration import Duration
 from geometry_msgs.msg import PoseStamped, Pose
 from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
 
-from turtlebot_interfaces.srv import NavCommand
 from turtlebot_interfaces.action import NavSetInitPose, NavGoToPose
 
 """
