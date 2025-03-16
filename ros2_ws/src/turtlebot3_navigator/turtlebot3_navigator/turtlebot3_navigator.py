@@ -17,7 +17,7 @@ from turtlebot_interfaces.action import NavSetInitPose, NavGoToPose
 """
 Basic navigation demo to go to pose.
 """
-DEBUG = True
+DEBUG = False
 MAX_NAVIGATION_TIME = 120.0
 
 class TurtleBot3Navigator(Node):
@@ -115,7 +115,6 @@ class TurtleBot3Navigator(Node):
             self._logger.info(result.result_msg)
             goal_handle.succeed()
         else:
-            self.set_initial_pose(goal_handle.request.pose)
             result.result_msg = f'Navigation to {self.get_pose_as_formatted_str(goal_handle.request.pose)} succeeded.'
 
             try:

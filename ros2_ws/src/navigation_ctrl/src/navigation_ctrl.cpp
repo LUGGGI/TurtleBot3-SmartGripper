@@ -8,6 +8,7 @@
 #include <geometry_msgs/msg/point.hpp>
 #include <nav2_msgs/action/drive_on_heading.hpp>
 #include <nav2_msgs/action/spin.hpp>
+#include <nav2_msgs/action/back_up.hpp>
 #include <builtin_interfaces/msg/duration.hpp>
 #include "turtlebot_interfaces/action/nav_set_init_pose.hpp"
 #include "turtlebot_interfaces/action/nav_go_to_pose.hpp"
@@ -231,6 +232,73 @@ class NavCmdDriveOnHeading : public BT::RosActionNode<nav2_msgs::action::DriveOn
 };
 
 
+class NavCmdBackUp : public BT::RosActionNode<nav2_msgs::action::BackUp>
+{
+  public:
+    NavCmdBackUp(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
+      : BT::RosActionNode<nav2_msgs::action::BackUp>(name, config, params)
+    {
+    }
+
+    static BT::PortsList providedPorts()
+    {
+      return providedBasicPorts({
+        BT::InputPort<float>("distance", "The distance to back up in m"),
+        BT::InputPort<float>("speed", "The speed to back up at"),
+        BT::InputPort<int>("time_allowance", "The time allowed to reach the goal in seconds")
+      });
+    }
+
+    bool setGoal(RosActionNode::Goal& goal) override
+    {
+      // get the heading and speed values from the input ports
+      auto distance = getInput<float>("distance");
+      if (!distance){
+        throw BT::RuntimeError("missing required input [distance]: ", distance.error());
+      }
+      auto speed = getInput<float>("speed");
+      if (!speed){
+        throw BT::RuntimeError("missing required input [speed]: ", speed.error());
+      }
+      auto time_allowance = getInput<int>("time_allowance");
+      if (!time_allowance){
+        throw BT::RuntimeError("missing required input [time_allowance]: ", time_allowance.error());
+      }
+
+      RCLCPP_INFO(logger(), "Back up %.2f m at %.2f m/s", distance.value(), speed.value());
+      
+      // set the the request
+      goal.target = geometry_msgs::msg::Point();
+      goal.target.x = distance.value();
+      goal.speed = speed.value();
+      goal.time_allowance = builtin_interfaces::msg::Duration();
+      goal.time_allowance.sec = time_allowance.value();
+      return true;
+    }
+
+    BT::NodeStatus onResultReceived(const WrappedResult& wr) override
+    {
+      if (wr.code == rclcpp_action::ResultCode::CANCELED) {
+        RCLCPP_WARN(logger(), "Back up canceled after %d s", wr.result->total_elapsed_time.sec);
+        return BT::NodeStatus::FAILURE;
+      }
+      if (wr.code != rclcpp_action::ResultCode::SUCCEEDED) {
+        RCLCPP_ERROR(logger(), "Failed to back up after %d s", wr.result->total_elapsed_time
+.sec);
+        return BT::NodeStatus::FAILURE;
+      }
+      RCLCPP_INFO(logger(), "Back up successful after %d s", wr.result->total_elapsed_time.sec);
+      return BT::NodeStatus::SUCCESS;
+    }
+    
+    BT::NodeStatus onFeedback(const std::shared_ptr<const Feedback> feedback) override
+    {
+      RCLCPP_INFO(logger(), "Feedback: distance traveled: %f m", feedback->distance_traveled);
+      return BT::NodeStatus::RUNNING;
+    }
+};
+
+
 class NavSpin : public BT::RosActionNode<nav2_msgs::action::Spin>
 {
   public:
@@ -287,7 +355,6 @@ class NavSpin : public BT::RosActionNode<nav2_msgs::action::Spin>
       RCLCPP_INFO(logger(), "Feedback: yaw rotated: %f degrees", feedback->angular_distance_traveled * 180 / M_PI);
       return BT::NodeStatus::RUNNING;
     }
-
 };
 
 
@@ -297,6 +364,7 @@ BT_REGISTER_ROS_NODES(factory, params)
   factory.registerNodeType<NavCmdSetInitPosition>("NavCmdSetInitPosition", params);
   factory.registerNodeType<NavCmdGoToPose>("NavCmdGoToPose", params);
   factory.registerNodeType<NavCmdDriveOnHeading>("NavCmdDriveOnHeading", params);
+  factory.registerNodeType<NavCmdBackUp>("NavCmdBackUp", params);
   factory.registerNodeType<NavSpin>("NavSpin", params);
 }
 
@@ -314,6 +382,7 @@ int main(int argc, char ** argv)
   factory.registerNodeType<NavCmdSetInitPosition>("NavCmdSetInitPosition", params);
   factory.registerNodeType<NavCmdGoToPose>("NavCmdGoToPose", params);
   factory.registerNodeType<NavCmdDriveOnHeading>("NavCmdDriveOnHeading", params);
+  factory.registerNodeType<NavCmdBackUp>("NavCmdBackUp", params);
   factory.registerNodeType<NavSpin>("NavSpin", params);
 
   // create TreeNode model for Groot and save to file
