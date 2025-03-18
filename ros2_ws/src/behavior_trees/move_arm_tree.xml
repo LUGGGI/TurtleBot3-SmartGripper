@@ -1,7 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<root BTCPP_format="4">
+<root BTCPP_format="4"
+      main_tree_to_execute="MainTree">
   <BehaviorTree ID="MainTree">
-    <SubTree ID="OpenClose"/>
+    <Sequence>
+      <Repeat num_cycles="1">
+        <Sequence>
+          <ParallelAll max_failures="1">
+            <MoveArmToHome/>
+            <GripperOpen/>
+          </ParallelAll>
+          <Sleep msec="2000"/>
+          <CreatePoint point="{point}"
+                       z="0.28"
+                       y="0.0"
+                       x="0.25"/>
+          <ArmControl goal_point="{point}"/>
+          <Sleep msec="2000"/>
+        </Sequence>
+      </Repeat>
+      <AlwaysFailure/>
+    </Sequence>
   </BehaviorTree>
 
   <BehaviorTree ID="OpenClose">
@@ -32,8 +50,19 @@
       <input_port name="goal_point"
                   type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to move the arm to</input_port>
     </Action>
+    <Action ID="CreatePoint">
+      <output_port name="point"
+                   type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was created</output_port>
+      <input_port name="z"
+                  type="float">The z position of the point</input_port>
+      <input_port name="y"
+                  type="float">The y position of the point</input_port>
+      <input_port name="x"
+                  type="float">The x position of the point</input_port>
+    </Action>
     <Action ID="GripperClose"/>
     <Action ID="GripperOpen"/>
+    <Action ID="MoveArmToHome"/>
     <Condition ID="SubscribePoint">
       <output_port name="point"
                    type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was received from the topic</output_port>

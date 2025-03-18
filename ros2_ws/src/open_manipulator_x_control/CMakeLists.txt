@@ -13,6 +13,7 @@ option(BUILD_PLUGIN "Build the plugin version" ON)
 
 set(dependencies
   rclcpp
+  rclcpp_action
   geometry_msgs
   moveit_ros_planning_interface
   behaviortree_cpp

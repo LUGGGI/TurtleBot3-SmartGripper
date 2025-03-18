@@ -6,6 +6,7 @@
     <include path="ros2_ws/src/behavior_trees/navigation_ctrl_tree.xml"/>
     <include path="ros2_ws/src/behavior_trees/scan2position_tree.xml"/>
     <include path="ros2_ws/src/behavior_trees/sensor_fusion_tree.xml"/>
+    <include path="ros2_ws/src/behavior_trees/x_documentation_tree.xml"/>
     <include path="ros2_ws/src/navigation_ctrl/src/bt_navigation_ctrl_models.xml"/>
     <include path="ros2_ws/src/open_manipulator_x_control/src/bt_arm_control_models.xml"/>
     <include path="ros2_ws/src/scan2position/src/bt_scan2position_models.xml"/>

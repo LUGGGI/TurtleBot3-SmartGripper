@@ -17,10 +17,10 @@ Max side position:
 ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{orientation: {y: 0.15}, position: {x: 0.25, y: 0.15, z: 0.19}}"
 
 Home position:
-ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{orientation: {y: 0.15}, position: {x: 0.06, y: 0.0, z: 0.25}}" 
+ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{orientation: {y: 0.15}, position: {x: 0.06, y: 0.0, z: 0.21}}" 
 
 Shutdown position:
-ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{orientation: {y: 0}, position: {x: 0.06, y: 0, z: 0.23}}"
+ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{orientation: {y: 0}, position: {x: 0.06, y: 0, z: 0.21}}"
 
 
 */
@@ -29,6 +29,7 @@ ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{orientatio
 #include <fstream>
 
 #include <rclcpp/rclcpp.hpp>
+#include <rclcpp_action/rclcpp_action.hpp>
 #include <geometry_msgs/msg/pose.hpp>
 #include <geometry_msgs/msg/point.hpp>
 
@@ -72,15 +73,16 @@ class ArmControl
             // move_group_interface->setNumPlanningAttempts(10);
         }
 
+        ~ArmControl()
+        {
+            RCLCPP_INFO(node_->get_logger(), "Arm Control Node Stopped!");
+        }
+
         /// @brief Move the arm to the home position
         bool move_arm_to_home() 
         {
-            geometry_msgs::msg::Point home_point;
-            home_point.x = 0.06;
-            home_point.y = 0.0;
-            home_point.z = 0.21;
-
-            return move_arm_to_position(home_point);
+            move_group_interface->setNamedTarget("home");
+            return plan_and_execute();
         }
 
 
@@ -120,14 +122,20 @@ class ArmControl
             move_group_interface->setPoseTarget(goal_pose);
 
             
- 
             // print the target pose
             geometry_msgs::msg::PoseStamped pose = move_group_interface->getPoseTarget();
-            RCLCPP_WARN(node_->get_logger(), "Target pose: x=%.3f, y=%.3f, z=%.3f,\n ox=%.3f, oy=%.3f, oz=%.3f, ow=%.3f", 
+            RCLCPP_INFO(node_->get_logger(), "Target pose: x=%.3f, y=%.3f, z=%.3f,\n ox=%.3f, oy=%.3f, oz=%.3f, ow=%.3f", 
                 pose.pose.position.x, pose.pose.position.y, pose.pose.position.z, 
                 pose.pose.orientation.x, pose.pose.orientation.y, pose.pose.orientation.z, pose.pose.orientation.w);
+            
+            // plan and execute the movement
+            return plan_and_execute();
+            
+        }
+    private:
 
-            // Create a plan to that target pose
+        bool plan_and_execute(void) {
+            // Create a plan to the pose set in move_group_interface
             auto [success, plan] = [this]{
                 moveit::planning_interface::MoveGroupInterface::Plan msg;
                 auto const ok = static_cast<bool>(move_group_interface->plan(msg));
@@ -148,16 +156,18 @@ class ArmControl
                 //         ask_for_execution = false;
                 //     }
                 // }
-                move_group_interface->execute(plan);
+                try {
+                    move_group_interface->execute(plan);
+                } catch (const std::exception &e) {
+                    RCLCPP_ERROR(node_->get_logger(), "Exception caught during execution: %s", e.what());
+                    return false;
+                }
                 return true;
             }
 
             RCLCPP_ERROR(node_->get_logger(), "Planing failed!");
             return false;
-            
         }
-
-    private:
 
         /// return current pose and print it
         geometry_msgs::msg::PoseStamped get_current_pose() {
@@ -180,12 +190,17 @@ class ArmControl
 };
 
 /// @brief BTArmControlNode, this class will move the OpenManipulator-X to the desired pose
-class BTArmControlNode : public BT::SyncActionNode
+class BTArmControlNode : public BT::ThreadedAction
 {
     public:
         BTArmControlNode(const std::string& name, const BT::NodeConfiguration& config)
-            : BT::SyncActionNode(name, config)
+            : BT::ThreadedAction(name, config)
         {
+            RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "BT Arm Control Node Started!");
+        }
+        ~BTArmControlNode()
+        {
+            RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "BT Arm Control Node Stopped!");
         }
 
         static BT::PortsList providedPorts()
@@ -221,12 +236,17 @@ class BTArmControlNode : public BT::SyncActionNode
 };
 
 /// @brief BTMoveArmToHomeNode, this class will move the OpenManipulator-X to the home position
-class BTMoveArmToHomeNode : public BT::SyncActionNode
+class BTMoveArmToHomeNode : public BT::ThreadedAction
 {
     public:
         BTMoveArmToHomeNode(const std::string& name)
-            : BT::SyncActionNode(name, {})
+            : BT::ThreadedAction(name, {})
         {
+            RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Move Arm To Home Node Started!");
+        }
+        ~BTMoveArmToHomeNode()
+        {
+            RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Move Arm To Home Node Stopped!");
         }
 
         BT::NodeStatus tick() override
@@ -261,6 +281,10 @@ class GripperControl
 
             move_group_interface = std::make_shared<moveit::planning_interface::MoveGroupInterface>(node_, "gripper");
 
+        }
+        ~GripperControl()
+        {
+            RCLCPP_INFO(node_->get_logger(), "Gripper Control Node Stopped!");
         }
 
         /// @brief open the gripper
@@ -307,12 +331,13 @@ class GripperControl
 };
 
 /// @brief BTGripperOpenNode, this class will open the gripper
-class BTGripperOpenNode : public BT::SyncActionNode
+class BTGripperOpenNode : public BT::ThreadedAction
 {
     public:
         BTGripperOpenNode(const std::string& name)
-            : BT::SyncActionNode(name, {})
+            : BT::ThreadedAction(name, {})
         {
+            RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Gripper Open Node Started!");
         }
 
         BT::NodeStatus tick() override
@@ -335,12 +360,13 @@ class BTGripperOpenNode : public BT::SyncActionNode
 };
 
 /// @brief BTGripperCloseNode, this class will close the gripper
-class BTGripperCloseNode : public BT::SyncActionNode
+class BTGripperCloseNode : public BT::ThreadedAction
 {
     public:
         BTGripperCloseNode(const std::string& name)
-            : BT::SyncActionNode(name, {})
+            : BT::ThreadedAction(name, {})
         {
+            RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Gripper Close Node Started!");
         }
 
         BT::NodeStatus tick() override
