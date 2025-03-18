@@ -27,7 +27,7 @@ create symbolic link to `base.launch.py`
 
 `sudo ln -s ~/turtlebot3_ws/src/turtlebot3_manipulation/turtlebot3_manipulation_bringup/launch/base.launch.py /etc/ros/humble/ros-bringup.d/`
 
-[http://docs.ros.org/en/jade/api/robot_upstart/html/install.html]()
+[https://docs.ros.org/en/jade/api/robot_upstart/html/index.html](https://docs.ros.org/en/jade/api/robot_upstart/html/index.html)
 
 ### Install of SBC
 
@@ -45,6 +45,7 @@ PasswordAuthentication yes
 ```
 
 or in Raspberry Pi imager settings
+
 <!--
 ```
 sudo apt install software-properties-common;
@@ -113,6 +114,7 @@ source ~/.bashrc
 cd ~/turtlebot3_ws/src/ && git clone -b humble https://github.com/ROBOTIS-GIT/turtlebot3_manipulation.git; cd ~
 cd ~/turtlebot3_ws && colcon build --symlink-install; cd~
 -->
+
 # VMWare Config
 
 Network has to be in bridge mode
