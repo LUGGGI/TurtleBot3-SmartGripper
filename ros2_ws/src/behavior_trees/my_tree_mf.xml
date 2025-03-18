@@ -7,20 +7,20 @@
         <Sequence>
           <ParallelAll max_failures="1">
             <Scan2Position product_positions="{product_postitions}"
-                           detection_height="0.18"
+                           detection_height="0.17"
                            number_of_samples="10"/>
-            <RetryUntilSuccessful num_attempts="10">
+            <RetryUntilSuccessful num_attempts="3">
               <Fallback>
                 <DetectionBoxesClient detection_boxes="{detection_boxes}"
                                       action_name="/detection_get_boxes"/>
-                <Delay delay_msec="5000">
+                <Delay delay_msec="2000">
                   <AlwaysFailure/>
                 </Delay>
               </Fallback>
             </RetryUntilSuccessful>
           </ParallelAll>
           <SensorFusion product_point="{product_point}"
-                        product_color="WHITE"
+                        product_color="BLUE"
                         detection_boxes="{detection_boxes}"
                         product_positions="{product_postitions}"/>
         </Sequence>
@@ -42,42 +42,73 @@
 
   <BehaviorTree ID="MovePickPlace">
     <Sequence name="root_squence">
-      <ParallelAll name="init_robot"
-                   max_failures="1">
+      <Parallel failure_count="1"
+                success_count="2">
         <SubTree ID="InitArm"/>
         <NavCmdSetInitPosition x="0.15"
                                y="0"
                                theta="0"
-                               action_name=""/>
-      </ParallelAll>
+                               action_name="/nav_set_init_pose"/>
+      </Parallel>
       <Sequence name="get_product">
         <RetryUntilSuccessful num_attempts="3">
-          <NavCmdGoToPose x="1.65"
-                          y="-0.18"
-                          theta="0"
-                          action_name=""/>
+          <NavCmdGoToPose x="0.65"
+                          y="-0.09"
+                          theta="-90"
+                          action_name="/nav_go_to_pose"/>
         </RetryUntilSuccessful>
+        <Fallback>
+          <NavCmdDriveOnHeading distance="0.20"
+                                speed="0.05"
+                                time_allowance="20"
+                                action_name="/drive_on_heading"/>
+          <NavCmdDriveOnHeading distance="0.15"
+                                speed="0.05"
+                                time_allowance="20"
+                                action_name="/drive_on_heading"/>
+        </Fallback>
         <SubTree ID="GetProductPosition"
                  _autoremap="true"/>
         <SubTree ID="PickProduct"
                  _autoremap="true"/>
       </Sequence>
       <Sequence name="place_product">
+        <NavCmdBackUp distance="0.15"
+                      speed="0.05"
+                      time_allowance="20"
+                      action_name="/backup"/>
+        <ForceSuccess>
+          <NavSpin target_yaw="90.0"
+                   time_allowance="20"
+                   action_name="/spin"/>
+        </ForceSuccess>
         <RetryUntilSuccessful num_attempts="3">
-          <NavCmdGoToPose x="0.32"
-                          y="-0.73"
-                          theta="-95.3"
-                          action_name=""/>
+          <NavCmdGoToPose x="1.5"
+                          y="0"
+                          theta="0"
+                          action_name="/nav_go_to_pose"/>
         </RetryUntilSuccessful>
         <SubTree ID="PlaceProduct"/>
       </Sequence>
       <Sequence name="return_robot_to_init">
+        <ForceSuccess>
+          <NavSpin target_yaw="180"
+                   time_allowance="20"
+                   action_name="/spin"/>
+        </ForceSuccess>
         <RetryUntilSuccessful num_attempts="3">
-          <NavCmdGoToPose x="0.15"
+          <NavCmdGoToPose x="0.30"
                           y="0"
-                          theta="0"
-                          action_name=""/>
+                          theta="180"
+                          action_name="/nav_go_to_pose"/>
         </RetryUntilSuccessful>
+        <NavSpin target_yaw="180"
+                 time_allowance="20"
+                 action_name="/spin"/>
+        <NavCmdBackUp distance="0.15"
+                      speed="0.05"
+                      time_allowance="20"
+                      action_name="/backup"/>
       </Sequence>
     </Sequence>
   </BehaviorTree>
@@ -87,13 +118,13 @@
       <NavCmdSetInitPosition x="0.15"
                              y="0"
                              theta="0"
-                             action_name="/nav_set_init_position"/>
-      <Sleep msec="3000"/>
-      <NavCmdGoToPose x="0.70"
-                      y="-0.29"
+                             action_name="/nav_set_init_pose"/>
+      <NavCmdGoToPose x="0.65"
+                      y="-0.09"
                       theta="-90.0"
                       action_name="/nav_go_to_pose"/>
       <AlwaysFailure/>
+      <Sleep msec="3000"/>
       <Sleep msec="3000"/>
       <NavCmdGoToPose x="0.32"
                       y="-0.63"
@@ -178,6 +209,26 @@
     <Action ID="GripperClose"/>
     <Action ID="GripperOpen"/>
     <Action ID="MoveArmToHome"/>
+    <Action ID="NavCmdBackUp">
+      <input_port name="distance"
+                  type="float">The distance to back up in m</input_port>
+      <input_port name="speed"
+                  type="float">The speed to back up at</input_port>
+      <input_port name="time_allowance"
+                  type="int">The time allowed to reach the goal in seconds</input_port>
+      <input_port name="action_name"
+                  type="std::string">Action server name</input_port>
+    </Action>
+    <Action ID="NavCmdDriveOnHeading">
+      <input_port name="distance"
+                  type="float">The distance to drive to in m</input_port>
+      <input_port name="speed"
+                  type="float">The speed to drive at</input_port>
+      <input_port name="time_allowance"
+                  type="int">The time allowed to reach the goal in seconds</input_port>
+      <input_port name="action_name"
+                  type="std::string">Action server name</input_port>
+    </Action>
     <Action ID="NavCmdGoToPose">
       <input_port name="x"
                   type="double">The x position of the goal pose</input_port>
@@ -195,6 +246,14 @@
                   type="double">The y position of the initial pose</input_port>
       <input_port name="theta"
                   type="double">The orientation of the initial pose</input_port>
+      <input_port name="action_name"
+                  type="std::string">Action server name</input_port>
+    </Action>
+    <Action ID="NavSpin">
+      <input_port name="target_yaw"
+                  type="float">The angular distance to spin in degrees</input_port>
+      <input_port name="time_allowance"
+                  type="int">The time allowed to reach the goal in seconds</input_port>
       <input_port name="action_name"
                   type="std::string">Action server name</input_port>
     </Action>

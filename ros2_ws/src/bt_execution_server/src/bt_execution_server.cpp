@@ -57,7 +57,7 @@ int main(int argc, char ** argv)
   ws_root_dir = ws_root_dir.substr(0, ws_root_dir.find("install"));
 
   // get path to tree
-  std::string tree_path = ws_root_dir + "src/behavior_trees/my_tree.xml";
+  std::string tree_path = ws_root_dir + "src/behavior_trees/my_tree_mf.xml";
 
   // get path to plugins and tree
   std::string scan2position_plugins_path = ws_root_dir + "install/scan2position/share/scan2position/bt_plugins/";
