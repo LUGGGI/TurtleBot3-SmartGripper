@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <root BTCPP_format="4"
-      main_tree_to_execute="MovePickPlace">
+      main_tree_to_execute="InitArm">
   <BehaviorTree ID="GetProductPosition">
     <RetryUntilSuccessful num_attempts="5">
       <Fallback>
@@ -34,8 +34,8 @@
   <BehaviorTree ID="InitArm">
     <RetryUntilSuccessful num_attempts="3">
       <Sequence>
+        <Sleep msec="5000"/>
         <MoveArmToHome/>
-        <GripperOpen/>
       </Sequence>
     </RetryUntilSuccessful>
   </BehaviorTree>
@@ -118,7 +118,7 @@
     <Sequence>
       <SubTree ID="GetProductPosition"
                _autoremap="true"/>
-      <ArmControl goal_point="{product_point}"/>
+      <MoveArmToPosition goal_point="{product_point}"/>
       <GripperClose/>
       <MoveArmToHome/>
     </Sequence>
@@ -130,7 +130,7 @@
                    z="0.19"
                    y="0.0"
                    x="0.25"/>
-      <ArmControl goal_point="{point}"/>
+      <MoveArmToPosition goal_point="{point}"/>
       <GripperOpen/>
       <MoveArmToHome/>
     </Sequence>
@@ -149,15 +149,11 @@
   </BehaviorTree>
 
   <BehaviorTree ID="TestTree">
-    <GripperClose/>
+    <AlwaysSuccess/>
   </BehaviorTree>
 
   <!-- Description of Node Models (used by Groot) -->
   <TreeNodesModel>
-    <Action ID="ArmControl">
-      <input_port name="goal_point"
-                  type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to move the arm to</input_port>
-    </Action>
     <Action ID="CreatePoint">
       <output_port name="point"
                    type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was created</output_port>
@@ -177,6 +173,10 @@
     <Action ID="GripperClose"/>
     <Action ID="GripperOpen"/>
     <Action ID="MoveArmToHome"/>
+    <Action ID="MoveArmToPosition">
+      <input_port name="goal_point"
+                  type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to move the arm to</input_port>
+    </Action>
     <Action ID="NavCmdGoToPose">
       <input_port name="x"
                   type="double">The x position of the goal pose</input_port>

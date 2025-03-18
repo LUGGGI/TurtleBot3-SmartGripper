@@ -439,7 +439,7 @@ class BTCreatePointNode : public BT::SyncActionNode
 // create plugin that can be loaded at run-time
 BT_REGISTER_NODES(factory)
 {
-    factory.registerNodeType<BTArmControlNode>("ArmControl");
+    factory.registerNodeType<BTArmControlNode>("MoveArmToPosition");
     factory.registerNodeType<BTMoveArmToHomeNode>("MoveArmToHome");
     factory.registerNodeType<BTGripperOpenNode>("GripperOpen");
     factory.registerNodeType<BTGripperCloseNode>("GripperClose");
@@ -455,7 +455,7 @@ int main(int argc, char ** argv)
 
     BT::BehaviorTreeFactory factory;
 
-    factory.registerNodeType<BTArmControlNode>("ArmControl");
+    factory.registerNodeType<BTArmControlNode>("MoveArmToPosition");
     factory.registerNodeType<BTMoveArmToHomeNode>("MoveArmToHome");
     factory.registerNodeType<BTGripperOpenNode>("GripperOpen");
     factory.registerNodeType<BTGripperCloseNode>("GripperClose");

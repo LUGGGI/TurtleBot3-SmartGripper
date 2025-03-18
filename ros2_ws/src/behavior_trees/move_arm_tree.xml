@@ -14,8 +14,9 @@
                        z="0.28"
                        y="0.0"
                        x="0.25"/>
-          <ArmControl goal_point="{point}"/>
+          <MoveArmToPosition goal_point="{point}"/>
           <Sleep msec="2000"/>
+          <GripperClose/>
         </Sequence>
       </Repeat>
       <AlwaysFailure/>
@@ -40,16 +41,26 @@
                           topic_name="/product_position"/>
         </Delay>
       </RetryUntilSuccessful>
-      <ArmControl goal_point="{position}"/>
     </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="TestTree">
+    <Sequence>
+      <ParallelAll max_failures="1">
+        <GripperClose/>
+        <MoveArmToHome/>
+      </ParallelAll>
+      <Sleep msec="3000"/>
+      <GripperOpen/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="TestTree2">
+    <AlwaysSuccess/>
   </BehaviorTree>
 
   <!-- Description of Node Models (used by Groot) -->
   <TreeNodesModel>
-    <Action ID="ArmControl">
-      <input_port name="goal_point"
-                  type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to move the arm to</input_port>
-    </Action>
     <Action ID="CreatePoint">
       <output_port name="point"
                    type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was created</output_port>
@@ -63,6 +74,10 @@
     <Action ID="GripperClose"/>
     <Action ID="GripperOpen"/>
     <Action ID="MoveArmToHome"/>
+    <Action ID="MoveArmToPosition">
+      <input_port name="goal_point"
+                  type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to move the arm to</input_port>
+    </Action>
     <Condition ID="SubscribePoint">
       <output_port name="point"
                    type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was received from the topic</output_port>
