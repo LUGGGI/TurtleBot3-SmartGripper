@@ -16,38 +16,39 @@ from turtlebot_interfaces.action import DetGetBoxes
 from turtlebot_interfaces.msg import DetectionBox
 from std_srvs.srv import SetBool
 
+PICAMERA2_FOUND = False
 try:
     from picamera2 import Picamera2
     PICAMERA2_FOUND = True
 except Exception as e:
     print("Picamera2 not found.")
-    PICAMERA2_FOUND = False
 
 cv_bridge = CvBridge()
 
 class CaptureImage(Node):
-    picam2 = Picamera2()
 
     def __init__(self):
         super().__init__('capture_image')
-        picam2_config = self.picam2.create_still_configuration({"size": (1640, 1232), "format": "RGB888"})
-        self.picam2.align_configuration(picam2_config)
-        self.picam2.configure(picam2_config)
-        self.picam2.controls.AeEnable = True
-        self.picam2.controls.AwbEnable = True
-        self.picam2.controls.AeConstraintMode = 2
-        self.picam2.controls.Saturation = 1.5
-        self.picam2.start()
+
+        self.__picam2 = Picamera2()
+        picam2_config = self.__picam2.create_still_configuration({"size": (1640, 1232), "format": "RGB888"})
+        self.__picam2.align_configuration(picam2_config)
+        self.__picam2.configure(picam2_config)
+        self.__picam2.controls.AeEnable = True
+        self.__picam2.controls.AwbEnable = True
+        self.__picam2.controls.AeConstraintMode = 2
+        self.__picam2.controls.Saturation = 1.5
+        self.__picam2.start()
 
         self.get_logger().info("CaptureImage initiated")
 
     def __del__(self):
         self.get_logger().info("Stopping Picamera2...")
-        self.picam2.stop()
+        self.__picam2.stop()
 
     def capture_image(self):
         self.get_logger().debug("Capturing frame...")
-        frame = self.picam2.capture_array()
+        frame = self.__picam2.capture_array()
         # frame = frame[:, :, ::-1]
         return frame
     
@@ -211,8 +212,8 @@ class ImageSubscriber(Node):
             depth=1
         )
         self.subscription = self.create_subscription(
-            Image,
-            '/image_raw',
+            CompressedImage,
+            '/image_raw/compressed',
             self.subscriber_callback,
             qos_profile)
         self.subscription  # prevent unused variable warning
