@@ -1,6 +1,7 @@
 import time
 from os import environ
 import json
+import signal
 
 import rclpy
 from rclpy.node import Node
@@ -24,14 +25,12 @@ except Exception as e:
 
 cv_bridge = CvBridge()
 
-class CaptureImage():
+class CaptureImage(Node):
     picam2 = Picamera2()
 
-    def __init__(self, node: Node):
-        
-        self.logger = node.get_logger()
-
-        picam2_config = self.picam2.create_still_configuration({"size": (1640, 1232), "format": "BGR888"})
+    def __init__(self):
+        super().__init__('capture_image')
+        picam2_config = self.picam2.create_still_configuration({"size": (1640, 1232), "format": "RGB888"})
         self.picam2.align_configuration(picam2_config)
         self.picam2.configure(picam2_config)
         self.picam2.controls.AeEnable = True
@@ -40,14 +39,14 @@ class CaptureImage():
         self.picam2.controls.Saturation = 1.5
         self.picam2.start()
 
-        self.logger.info("CaptureImage initiated")
+        self.get_logger().info("CaptureImage initiated")
 
     def __del__(self):
-        self.logger.info("Stopping Picamera2...")
+        self.get_logger().info("Stopping Picamera2...")
         self.picam2.stop()
 
     def capture_image(self):
-        self.logger.info("Capturing frame...")
+        self.get_logger().debug("Capturing frame...")
         frame = self.picam2.capture_array()
         # frame = frame[:, :, ::-1]
         return frame
@@ -55,7 +54,7 @@ class CaptureImage():
 class PublishImage(Node):
     timer = None
     def __init__(self, capture_image: CaptureImage):
-        super().__init__('publish_raw_image')
+        super().__init__('publish_image')
 
         self.capture_image = capture_image
 
@@ -66,24 +65,24 @@ class PublishImage(Node):
             depth=1
         )
         # publish annotated image
-        self.det_image_pub = self.create_publisher(Image, '/detection/image', qos_profile)
+        self.det_image_pub = self.create_publisher(CompressedImage, '/detection/image/compressed', qos_profile)
         # publish raw image
         self.raw_image_pub = self.create_publisher(CompressedImage, '/image_raw/compressed', qos_profile)
-        self.raw_image_pub_control_srv = self.create_service(SetBool, '/raw/image/control', self.raw_image_pub_control_callback)
+        self.raw_image_pub_control_srv = self.create_service(SetBool, '/image_raw_pub/control', self.raw_image_pub_control_callback)
 
         self.timer = self.create_timer(1, self.publish_raw_image)
         self.timer.cancel()
-        self.logger.info("PublishImage initiated")
+        self.get_logger().info("PublishImage initiated")
 
     def publish_detected_image(self, img):
         '''Publish the detected image.'''
-        self.logger.info("Publishing detected image...")
+        self.get_logger().debug("Publishing detected image...")
         msg = cv_bridge.cv2_to_compressed_imgmsg(img)
         self.det_image_pub.publish(msg)
 
     def publish_raw_image(self):
         '''Publish the raw image.'''
-        self.logger.info("Publishing raw image...")
+        self.get_logger().debug("Publishing raw image...")
         frame = self.capture_image.capture_image()
         msg = cv_bridge.cv2_to_compressed_imgmsg(frame)
         self.raw_image_pub.publish(msg)
@@ -92,10 +91,10 @@ class PublishImage(Node):
         '''Callback for the raw image publisher control service.'''
         if request.data == True:
             self.timer.reset()
-            self.logger.info("Resumed publishing raw image.")
+            self.get_logger().info("Resumed publishing raw image.")
         else:
             self.timer.cancel()
-            self.logger.info("Paused publishing raw image.")
+            self.get_logger().info("Paused publishing raw image.")
         response.success = True
         return response
 
@@ -227,12 +226,17 @@ class ImageSubscriber(Node):
         self.frame = cv_bridge.compressed_imgmsg_to_cv2(msg)
         self.get_logger().info("Received image.")
 
+def signal_handler(sig, frame):
+    print("Shutting down")
+    rclpy.shutdown()
 
 def main():
     print('Hi from yolo11_detector.')
     rclpy.init()
+    # signal.signal(signal.SIGINT, signal_handler)
+
     if PICAMERA2_FOUND:
-        capture_image = CaptureImage(Node)
+        capture_image = CaptureImage()
     else:
         capture_image = None
     
@@ -246,7 +250,6 @@ def main():
         executor.add_node(publish_image)
     executor.spin()
 
-    # rclpy.spin(yolo11_detector)
     rclpy.shutdown()
 
 
