@@ -6,27 +6,105 @@ import rclpy
 from rclpy.node import Node
 from rclpy.action import ActionServer
 from rclpy.action.server import ServerGoalHandle
-from sensor_msgs.msg import Image
+from sensor_msgs.msg import Image, CompressedImage
 
-import ros2_numpy
 from ultralytics import YOLO
+from cv_bridge import CvBridge
 
 from turtlebot_interfaces.action import DetGetBoxes
 from turtlebot_interfaces.msg import DetectionBox
+from std_srvs.srv import SetBool
 
 try:
     from picamera2 import Picamera2
+    PICAMERA2_FOUND = True
 except Exception as e:
     print("Picamera2 not found.")
+    PICAMERA2_FOUND = False
 
-class Yolo11Detector(Node):
-    def __init__(self, with_subscriber=False, with_picamera=False, with_publisher=True):
-        super().__init__('yolo11_detector')
-        self.with_subscriber = with_subscriber
-        self.with_picamera = with_picamera
-        self.with_publisher = with_publisher
+cv_bridge = CvBridge()
 
-        self.logger = rclpy.logging.get_logger('rclpy')
+class CaptureImage():
+    picam2 = Picamera2()
+
+    def __init__(self, node: Node):
+        
+        self.logger = node.get_logger()
+
+        picam2_config = self.picam2.create_still_configuration({"size": (1640, 1232), "format": "BGR888"})
+        self.picam2.align_configuration(picam2_config)
+        self.picam2.configure(picam2_config)
+        self.picam2.controls.AeEnable = True
+        self.picam2.controls.AwbEnable = True
+        self.picam2.controls.AeConstraintMode = 2
+        self.picam2.controls.Saturation = 1.5
+        self.picam2.start()
+
+        self.logger.info("CaptureImage initiated")
+
+    def __del__(self):
+        self.logger.info("Stopping Picamera2...")
+        self.picam2.stop()
+
+    def capture_image(self):
+        self.logger.info("Capturing frame...")
+        frame = self.picam2.capture_array()
+        # frame = frame[:, :, ::-1]
+        return frame
+    
+class PublishImage(Node):
+    timer = None
+    def __init__(self, capture_image: CaptureImage):
+        super().__init__('publish_raw_image')
+
+        self.capture_image = capture_image
+
+        # set QoS profile, reliability to best effort
+        qos_profile = rclpy.qos.QoSProfile(
+            reliability=rclpy.qos.ReliabilityPolicy.RELIABLE,
+            history=rclpy.qos.HistoryPolicy.KEEP_LAST,
+            depth=1
+        )
+        # publish annotated image
+        self.det_image_pub = self.create_publisher(Image, '/detection/image', qos_profile)
+        # publish raw image
+        self.raw_image_pub = self.create_publisher(CompressedImage, '/image_raw/compressed', qos_profile)
+        self.raw_image_pub_control_srv = self.create_service(SetBool, '/raw/image/control', self.raw_image_pub_control_callback)
+
+        self.timer = self.create_timer(1, self.publish_raw_image)
+        self.timer.cancel()
+        self.logger.info("PublishImage initiated")
+
+    def publish_detected_image(self, img):
+        '''Publish the detected image.'''
+        self.logger.info("Publishing detected image...")
+        msg = cv_bridge.cv2_to_compressed_imgmsg(img)
+        self.det_image_pub.publish(msg)
+
+    def publish_raw_image(self):
+        '''Publish the raw image.'''
+        self.logger.info("Publishing raw image...")
+        frame = self.capture_image.capture_image()
+        msg = cv_bridge.cv2_to_compressed_imgmsg(frame)
+        self.raw_image_pub.publish(msg)
+
+    def raw_image_pub_control_callback(self, request, response):
+        '''Callback for the raw image publisher control service.'''
+        if request.data == True:
+            self.timer.reset()
+            self.logger.info("Resumed publishing raw image.")
+        else:
+            self.timer.cancel()
+            self.logger.info("Paused publishing raw image.")
+        response.success = True
+        return response
+
+class ObjectDetector(Node):
+    def __init__(self, capture_image: CaptureImage=None, publish_image: PublishImage=None):
+        super().__init__('object_detector')
+        self.capture_image = capture_image
+        self.publish_image = publish_image
+      
 
         self.detection_model = YOLO("/home/" + environ['USER'] + "/TurtleBot/ros2_ws/src/yolo11_detector/yolo11_detector/model_v3n_ncnn_model", task='detect')
 
@@ -36,28 +114,16 @@ class Yolo11Detector(Node):
             'detection_get_boxes',
             self.det_get_boxes_callback
         )
-        if with_picamera:
-            # setting up camera
-            self.picam2 = None
-            self.set_up_camera()
-        if with_publisher:
-            # set QoS profile, reliability to best effort
-            qos_profile = rclpy.qos.QoSProfile(
-                reliability=rclpy.qos.ReliabilityPolicy.RELIABLE,
-                history=rclpy.qos.HistoryPolicy.KEEP_LAST,
-                depth=1
-            )
-            self.det_image_pub = self.create_publisher(Image, '/ultralytics/detection/image', qos_profile)
-
-        if with_subscriber:
+        if capture_image is None:
             self.image_subscriber = ImageSubscriber()
 
         self.detect(with_test_img=True)
-        self.logger.info("Yolo11Detector initiated")
+        self.get_logger().info("Yolo11Detector initiated")
+
 
     def det_get_boxes_callback(self, goal_handle: ServerGoalHandle):
         '''Callback for the action server.'''
-        self.logger.info("Received action goal, detecting boxes...")
+        self.get_logger().info("Received action goal, detecting boxes...")
         result = self.convert_to_detection_boxes(self.detect())
 
         if result.num_boxes == 0:
@@ -65,6 +131,7 @@ class Yolo11Detector(Node):
         else:
             goal_handle.succeed()
         return result
+
 
     def detect(self, with_test_img=False) -> str:
         '''Detect objects in an image.
@@ -75,43 +142,37 @@ class Yolo11Detector(Node):
         Returns:
             The detection result in JSON format. (empty string if error)
         '''
-        if with_test_img or (not self.with_subscriber and not self.with_picamera):
-            img = "/home/" + environ['USER'] +"/TurtleBot/image2.png"
+        if with_test_img:
+            frame = "/home/" + environ['USER'] +"/TurtleBot/image2.png"
         else:
-            self.logger.info("Capturing frame...")
-            if self.with_picamera:
-                self.picam2.start()
-                img = self.picam2.capture_array()
-                self.picam2.stop()
+            if self.capture_image:
+                frame = self.capture_image.capture_image()
             else:
                 rclpy.spin_once(self.image_subscriber)
-                img = self.image_subscriber.frame
-
-            img = img[:, :, ::-1]
+                frame = self.image_subscriber.frame
         
-        self.logger.info("Running prediction...")
-        det_result = self.detection_model.predict(img, agnostic_nms=True)
+        self.get_logger().info("Running prediction...")
+        det_result = self.detection_model.predict(frame, agnostic_nms=True)
 
         try:
             for result in det_result:
-                self.logger.info("-------------------")
-                if self.with_publisher:
-                    self.logger.info("Publishing annotated image...")
-                    # set confidece threshold to 0.2
-                    
-
-                    # also publish the annotated image
-                    file_location = "/home/" + environ['USER'] +"/TurtleBot/image.jpg"
-                    # annotated_img = result.plot(show=False, save=True, filename=file_location)
+                self.get_logger().info("-------------------")
+                if self.publish_image:
+                    # get the annotated image
                     annotated_img = result.plot(show=False)
-                    self.det_image_pub.publish(ros2_numpy.msgify(Image, annotated_img, encoding="bgr8"))
+                    # get and save the annotated image
+                    # file_location = "/home/" + environ['USER'] +"/TurtleBot/image.jpg"
+                    # annotated_img = result.plot(show=False, save=True, filename=file_location)
+
+                    # publish the detected image
+                    self.publish_image.publish_detected_image(annotated_img)
 
                 det_results_json = result.to_json()
-                self.logger.info(det_results_json)
+                self.get_logger().info(det_results_json)
 
                 return det_results_json
         except Exception as e:
-            self.logger.info(e)
+            self.get_logger().info(e)
             return ""
 
 
@@ -140,18 +201,6 @@ class Yolo11Detector(Node):
 
         return detection_boxes
 
-    def set_up_camera(self):
-        '''Set up the camera.'''
-        self.picam2 = Picamera2()
-        picam2_config = self.picam2.create_still_configuration({"size": (1640, 1232)})
-        self.picam2.align_configuration(picam2_config)
-        self.picam2.configure(picam2_config)
-        self.picam2.controls.AeEnable = True
-        self.picam2.controls.AwbEnable = True
-        self.picam2.controls.AeConstraintMode = 2
-        self.picam2.controls.Saturation = 1.5
-        self.picam2.start()
-
 
 class ImageSubscriber(Node):
     def __init__(self):
@@ -171,21 +220,33 @@ class ImageSubscriber(Node):
 
         self.frame = None
 
-        logger = rclpy.logging.get_logger('rclpy')
-        logger.info("ImageSubscriber initiated")
+        self.get_logger().info("ImageSubscriber initiated")
 
     def subscriber_callback(self, msg):
         '''Callback for the subscriber.'''
-        self.frame = ros2_numpy.numpify(msg)
+        self.frame = cv_bridge.compressed_imgmsg_to_cv2(msg)
+        self.get_logger().info("Received image.")
 
 
 def main():
     print('Hi from yolo11_detector.')
     rclpy.init()
+    if PICAMERA2_FOUND:
+        capture_image = CaptureImage(Node)
+    else:
+        capture_image = None
+    
+    publish_image = None
+    publish_image = PublishImage(capture_image)
+    object_detector = ObjectDetector(capture_image, publish_image)
 
-    yolo11_detector = Yolo11Detector(with_subscriber=False, with_picamera=True, with_publisher=True)
+    executor = rclpy.executors.MultiThreadedExecutor()
+    executor.add_node(object_detector)
+    if publish_image:
+        executor.add_node(publish_image)
+    executor.spin()
 
-    rclpy.spin(yolo11_detector)
+    # rclpy.spin(yolo11_detector)
     rclpy.shutdown()
 
 
