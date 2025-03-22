@@ -1,0 +1,7 @@
+<root BTCPP_format="4">
+    <TreeNodesModel>
+        <Decorator ID="RetryWithDelay">
+            <input_port name="num_attempts" type="unsigned long">Number of attempts</input_port>
+        </Decorator>
+    </TreeNodesModel>
+</root>
