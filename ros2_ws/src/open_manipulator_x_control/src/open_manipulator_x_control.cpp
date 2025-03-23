@@ -47,7 +47,8 @@ ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{orientatio
 // offset between position of connection of arm to robot and origin of coordinate system
 #define ORIGIN_OFFSET_X 0.08
 
-#define STD_PITCH 0.15 //rad
+#define STD_PITCH 0.15 // rad
+#define MAX_REACH 0.35 // meters, measured from the arm fix point
 
 class ArmControl
 {
@@ -436,14 +437,57 @@ class BTCreatePointNode : public BT::SyncActionNode
         }
 };
 
-// create plugin that can be loaded at run-time
-BT_REGISTER_NODES(factory)
+class ArmIsPositionReachable : public BT::ConditionNode
+{
+    public:
+        ArmIsPositionReachable(const std::string& name, const BT::NodeConfiguration& config)
+            : BT::ConditionNode(name, config)
+        {
+        }
+
+        static BT::PortsList providedPorts()
+        {
+            return {
+                BT::InputPort<geometry_msgs::msg::Point>("goal_point", "The goal point to check if it is reachable")
+            };
+        }
+
+        BT::NodeStatus tick() override
+        {
+            geometry_msgs::msg::Point goal_point;
+            getInput("goal_point", goal_point);
+
+            // calculate the distance to the goal point
+            double distance = sqrt(pow(goal_point.x, 2) + pow(goal_point.y, 2));
+
+            // check if the distance is smaller than the max reach
+            if (distance > MAX_REACH) {
+                RCLCPP_ERROR(rclcpp::get_logger("rclcpp"), "Goal point is not reachable! Distance to goal point: %.3f", distance);
+                return BT::NodeStatus::FAILURE;
+            }
+
+            return BT::NodeStatus::SUCCESS;
+        }
+
+    private:
+        std::shared_ptr<ArmControl> arm_control;
+};
+
+/// @brief register nodes
+void registerArmControlNodes(BT::BehaviorTreeFactory& factory)
 {
     factory.registerNodeType<BTArmControlNode>("MoveArmToPosition");
     factory.registerNodeType<BTMoveArmToHomeNode>("MoveArmToHome");
     factory.registerNodeType<BTGripperOpenNode>("GripperOpen");
     factory.registerNodeType<BTGripperCloseNode>("GripperClose");
     factory.registerNodeType<BTCreatePointNode>("CreatePoint");
+    factory.registerNodeType<ArmIsPositionReachable>("ArmIsPositionReachable");
+}
+
+// create plugin that can be loaded at run-time
+BT_REGISTER_NODES(factory)
+{
+    registerArmControlNodes(factory);
 }
 
 
@@ -455,11 +499,7 @@ int main(int argc, char ** argv)
 
     BT::BehaviorTreeFactory factory;
 
-    factory.registerNodeType<BTArmControlNode>("MoveArmToPosition");
-    factory.registerNodeType<BTMoveArmToHomeNode>("MoveArmToHome");
-    factory.registerNodeType<BTGripperOpenNode>("GripperOpen");
-    factory.registerNodeType<BTGripperCloseNode>("GripperClose");
-    factory.registerNodeType<BTCreatePointNode>("CreatePoint");
+    registerArmControlNodes(factory);
     // register RosTopicSubNode
     auto subscribe_point_node = rclcpp::Node::make_shared("SubscribePoint");
     factory.registerNodeType<BTSubscribePointNode>("SubscribePoint", BT::RosNodeParams(subscribe_point_node));

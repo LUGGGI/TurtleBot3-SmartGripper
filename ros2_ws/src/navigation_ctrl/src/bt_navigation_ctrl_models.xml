@@ -10,6 +10,12 @@
             <input_port name="speed" type="double">The speed to drive at</input_port>
             <input_port name="time_allowance" type="int">The time allowed to reach the goal in seconds</input_port>
         </Action>
+        <Action ID="NavCmdGetMoveToPoint">
+            <input_port name="point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point to move to</input_port>
+            <input_port name="gap_to_point" type="double">How much gap to leave to the point</input_port>
+            <output_port name="distance" type="double">The distance that needs to be traveled</output_port>
+            <output_port name="orientation" type="double">The orientation to spin to before traveling</output_port>
+        </Action>
         <Action ID="NavCmdGoToPose">
             <input_port name="x" type="double">The x position of the initial pose</input_port>
             <input_port name="y" type="double">The y position of the initial pose</input_port>
@@ -20,7 +26,7 @@
             <input_port name="y" type="double">The y position of the initial pose</input_port>
             <input_port name="orientation" type="double">The orientation of the initial pose in degrees</input_port>
         </Action>
-        <Action ID="NavSpin">
+        <Action ID="NavCmdSpin">
             <input_port name="target_yaw" type="double">The angular distance to spin in degrees</input_port>
             <input_port name="time_allowance" type="int">The time allowed to reach the goal in seconds</input_port>
         </Action>

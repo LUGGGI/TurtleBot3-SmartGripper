@@ -38,10 +38,10 @@ struct CombinedProductData {
   DetectionBox detection_box;
 };
 
-class SensorFusion : public BT::SyncActionNode
+class CombineProductPositionData : public BT::SyncActionNode
 {
   public:
-    SensorFusion(const std::string& name, const BT::NodeConfiguration& config)
+    CombineProductPositionData(const std::string& name, const BT::NodeConfiguration& config)
     : BT::SyncActionNode(name, config)
     {
       node_ = rclcpp::Node::make_shared("sensor_fusion");
@@ -50,44 +50,39 @@ class SensorFusion : public BT::SyncActionNode
     static BT::PortsList providedPorts()
     {
       return {
-        BT::InputPort<ProductPositions>("product_positions", "The positions of the detected products"),
-        BT::InputPort<DetectionBoxes>("detection_boxes", "The detection boxes of the detected products"),
+        BT::OutputPort<Point>("product_point", "The positions of the selected product"),
         BT::InputPort<std::string>("product_color", "The color of the product to select"),
-        BT::OutputPort<Point>("product_point", "The positions of the selected product")
+        BT::InputPort<DetectionBoxes>("detection_boxes", "The detection boxes of the detected products"),
+        BT::InputPort<ProductPositions>("product_positions", "The positions of the detected products"),
       };
     }
 
     BT::NodeStatus tick() override
     {
-      // get input
-      auto product_positions = getInput<ProductPositions>("product_positions");
-      if (!product_positions) {
-        throw BT::RuntimeError("missing required input [product_positions]: ", product_positions.error());
-      }
-      auto detection_boxes_expected = getInput<DetectionBoxes>("detection_boxes");
-      if (!detection_boxes_expected) {
-        throw BT::RuntimeError("missing required input [detection_boxes]: ", detection_boxes_expected.error());
-      }
-      auto product_color = getInput<std::string>("product_color");
-      if (!product_color) {
-        throw BT::RuntimeError("missing required input [product_color]: ", product_color.error());
-      }
-      if (!check_product_color(product_color.value())) {
-        throw BT::RuntimeError("invalid product color for input [product_color]: ", product_color.value());
+      // get inputs
+      ProductPositions product_positions;
+      DetectionBoxes detection_boxes;
+      std::string product_color;
+      getInput("product_positions", product_positions);
+      getInput("detection_boxes", detection_boxes);
+      getInput("product_color", product_color);
+
+      if (!check_product_color(product_color)) {
+        throw BT::RuntimeError("invalid product color for input [product_color]: ", product_color);
       }
 
       // process data
 
       // filter detection boxes with confidence below the minimum confidence
-      auto detection_boxes = filter_detection_boxes(detection_boxes_expected.value());
+      detection_boxes = filter_detection_boxes(detection_boxes);
 
       // get the combined products data
-      std::vector<CombinedProductData> combined_products = combine_product_data(product_positions.value(), detection_boxes);
+      std::vector<CombinedProductData> combined_products = combine_product_data(product_positions, detection_boxes);
 
       Point product_point;
       try {
         // select the product with the given color
-        product_point = select_product(combined_products, product_color.value());
+        product_point = select_product(combined_products, product_color);
       }
       catch (const BT::RuntimeError& e) {
         RCLCPP_ERROR(node_->get_logger(), e.what());
@@ -232,10 +227,59 @@ class SensorFusion : public BT::SyncActionNode
 
 };
 
+
+template <typename T>
+class QueueValues : public BT::SyncActionNode
+{
+  public:
+    QueueValues(const std::string& name, const BT::NodeConfiguration& config)
+    : BT::SyncActionNode(name, config)
+    {
+      auto raw_port = getRawPortValue("queue");
+      if(!isBlackboardPointer(raw_port)){
+        convertFromString(raw_port);
+      }
+    }
+
+    static BT::PortsList providedPorts()
+    {
+      return {
+        BT::InputPort<BT::StringView>("queue", "The queue of values to output, will loop through the values"),
+        BT::OutputPort<T>("value")
+      };
+    }
+
+    BT::NodeStatus tick() override
+    {
+      if(current_queue_.empty()){
+        current_queue_ = static_queue_;
+      }
+      
+      setOutput("value", current_queue_.back());
+      current_queue_.pop_back();
+      return BT::NodeStatus::SUCCESS;
+    }
+  private:
+    std::vector<T> current_queue_;
+    std::vector<T> static_queue_;
+
+    void convertFromString(BT::StringView str)
+    {
+      auto parts = BT::splitString(str, ';');
+      for(const BT::StringView& part : parts)
+      {
+        static_queue_.push_back(BT::convertFromString<T>(part));
+      }
+    }
+};
+
+
+
 // create plugin that can be loaded at run-time
 BT_REGISTER_NODES(factory)
 {
-  factory.registerNodeType<SensorFusion>("SensorFusion");
+  factory.registerNodeType<CombineProductPositionData>("SFCombineProductPositionData");
+  factory.registerNodeType<QueueValues<double>>("QueueDouble");
 }
 
 
@@ -245,10 +289,11 @@ int main(int argc, char ** argv)
 
   BT::BehaviorTreeFactory factory;
 
-  factory.registerNodeType<SensorFusion>("SensorFusion");
+  factory.registerNodeType<CombineProductPositionData>("SFCombineProductPositionData");
+  factory.registerNodeType<QueueValues<double>>("QueueDouble");
   // register RosServiceNode
-  auto detection_boxes_node = rclcpp::Node::make_shared("DetectionBoxesClient");
-  factory.registerNodeType<GetDetectionBoxesClient>("DetectionBoxesClient", BT::RosNodeParams(detection_boxes_node));
+  auto detection_boxes_node = rclcpp::Node::make_shared("SFDetectionBoxesClient");
+  factory.registerNodeType<GetDetectionBoxesClient>(detection_boxes_node->get_name(), BT::RosNodeParams(detection_boxes_node));
 
   // create TreeNode model for Groot and save to file
   std::ofstream file("/home/ros/TurtleBot/ros2_ws/src/sensor_fusion/src/bt_sensor_fusion_models.xml");

@@ -2,76 +2,81 @@
 <root BTCPP_format="4" project_name="Project">
     <include path="ros2_ws/src/behavior_trees/move_arm_tree.xml"/>
     <include path="ros2_ws/src/behavior_trees/my_tree.xml"/>
-    <include path="ros2_ws/src/behavior_trees/my_tree_mf.xml"/>
     <include path="ros2_ws/src/behavior_trees/navigation_ctrl_tree.xml"/>
     <include path="ros2_ws/src/behavior_trees/scan2position_tree.xml"/>
     <include path="ros2_ws/src/behavior_trees/sensor_fusion_tree.xml"/>
-    <include path="ros2_ws/src/behavior_trees/x_documentation_tree.xml"/>
     <include path="ros2_ws/src/navigation_ctrl/src/bt_navigation_ctrl_models.xml"/>
     <include path="ros2_ws/src/open_manipulator_x_control/src/bt_arm_control_models.xml"/>
     <include path="ros2_ws/src/scan2position/src/bt_scan2position_models.xml"/>
     <include path="ros2_ws/src/sensor_fusion/src/bt_sensor_fusion_models.xml"/>
     <!-- Description of Node Models (used by Groot) -->
     <TreeNodesModel>
-        <Action ID="ArmControl">
-            <input_port name="goal_point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to move the arm to</input_port>
-        </Action>
+        <Condition ID="ArmIsPositionReachable">
+            <input_port name="goal_point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to check if it is reachable</input_port>
+        </Condition>
         <Action ID="CreatePoint">
             <output_port name="point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was created</output_port>
             <input_port name="z" type="float">The z position of the point</input_port>
             <input_port name="y" type="float">The y position of the point</input_port>
             <input_port name="x" type="float">The x position of the point</input_port>
         </Action>
-        <Action ID="DetectionBoxesClient">
-            <output_port name="detection_boxes" type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The received detection boxes</output_port>
-            <input_port name="action_name" type="std::string">Action server name</input_port>
-        </Action>
         <Action ID="GripperClose"/>
         <Action ID="GripperOpen"/>
         <Action ID="MoveArmToHome"/>
+        <Action ID="MoveArmToPosition">
+            <input_port name="goal_point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to move the arm to</input_port>
+        </Action>
         <Action ID="NavCmdBackUp">
-            <input_port name="distance" type="float">The distance to back up in m</input_port>
-            <input_port name="speed" type="float">The speed to back up at</input_port>
+            <input_port name="distance" type="double">The distance to back up in m</input_port>
+            <input_port name="speed" type="double">The speed to back up at</input_port>
             <input_port name="time_allowance" type="int">The time allowed to reach the goal in seconds</input_port>
-            <input_port name="action_name" type="std::string">Action server name</input_port>
         </Action>
         <Action ID="NavCmdDriveOnHeading">
-            <input_port name="distance" type="float">The distance to drive to in m</input_port>
-            <input_port name="speed" type="float">The speed to drive at</input_port>
+            <input_port name="distance" type="double">The distance to drive to in m</input_port>
+            <input_port name="speed" type="double">The speed to drive at</input_port>
             <input_port name="time_allowance" type="int">The time allowed to reach the goal in seconds</input_port>
-            <input_port name="action_name" type="std::string">Action server name</input_port>
+        </Action>
+        <Action ID="NavCmdGetMoveToPoint">
+            <input_port name="point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point to move to</input_port>
+            <input_port name="gap_to_point" type="double">How much gap to leave to the point</input_port>
+            <output_port name="distance" type="double">The distance that needs to be traveled</output_port>
+            <output_port name="orientation" type="double">The orientation to spin to before traveling</output_port>
         </Action>
         <Action ID="NavCmdGoToPose">
-            <input_port name="x" type="double">The x position of the goal pose</input_port>
-            <input_port name="y" type="double">The y position of the goal pose</input_port>
-            <input_port name="theta" type="double">The orientation of the goal pose</input_port>
-            <input_port name="action_name" type="std::string">Action server name</input_port>
+            <input_port name="x" type="double">The x position of the initial pose</input_port>
+            <input_port name="y" type="double">The y position of the initial pose</input_port>
+            <input_port name="orientation" type="double">The orientation of the initial pose in degrees</input_port>
         </Action>
         <Action ID="NavCmdSetInitPosition">
             <input_port name="x" type="double">The x position of the initial pose</input_port>
             <input_port name="y" type="double">The y position of the initial pose</input_port>
-            <input_port name="theta" type="double">The orientation of the initial pose</input_port>
-            <input_port name="action_name" type="std::string">Action server name</input_port>
+            <input_port name="orientation" type="double">The orientation of the initial pose in degrees</input_port>
         </Action>
-        <Action ID="NavSpin">
-            <input_port name="target_yaw" type="float">The angular distance to spin in degrees</input_port>
+        <Action ID="NavCmdSpin">
+            <input_port name="target_yaw" type="double">The angular distance to spin in degrees</input_port>
             <input_port name="time_allowance" type="int">The time allowed to reach the goal in seconds</input_port>
-            <input_port name="action_name" type="std::string">Action server name</input_port>
         </Action>
         <Condition ID="PublishPoint">
             <input_port name="product_positions" type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The positions to publish</input_port>
             <input_port name="topic_name" type="std::string">The topic to publish to</input_port>
         </Condition>
+        <Action ID="QueueDouble">
+            <output_port name="value" type="double"/>
+            <input_port name="queue" type="std::string_view"/>
+        </Action>
+        <Action ID="SFCombineProductPositionData">
+            <input_port name="product_positions" type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The positions of the detected products</input_port>
+            <input_port name="detection_boxes" type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The detection boxes of the detected products</input_port>
+            <input_port name="product_color" type="std::string">The color of the product to select</input_port>
+            <output_port name="product_point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The positions of the selected product</output_port>
+        </Action>
+        <Action ID="SFDetectionBoxesClient">
+            <output_port name="detection_boxes" type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The received detection boxes</output_port>
+        </Action>
         <Action ID="Scan2Position">
             <output_port name="product_positions" type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The median position of the detected products</output_port>
             <input_port name="detection_height" type="float">The value of z where the products are detected</input_port>
             <input_port name="number_of_samples" type="unsigned long">The number of samples to process before returning their median</input_port>
-        </Action>
-        <Action ID="SensorFusion">
-            <output_port name="product_point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The positions of the selected product</output_port>
-            <input_port name="product_color" type="std::string">The color of the product to select</input_port>
-            <input_port name="detection_boxes" type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The detection boxes of the detected products</input_port>
-            <input_port name="product_positions" type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The positions of the detected products</input_port>
         </Action>
         <Condition ID="SubscribePoint">
             <output_port name="point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was received from the topic</output_port>

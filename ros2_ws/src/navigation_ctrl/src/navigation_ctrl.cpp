@@ -303,6 +303,57 @@ class NavCmdSpin : public NavCmdBaseClass<nav2_msgs::action::Spin>
 };
 
 
+class NavCmdGetMoveToPoint : public BT::SyncActionNode
+{
+  public:
+    NavCmdGetMoveToPoint(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
+      : BT::SyncActionNode(name, config), node_(params.nh)
+    {
+    }
+
+    static BT::PortsList providedPorts()
+    {
+      return {
+        BT::OutputPort<double>("orientation", "The orientation to spin to before traveling"),
+        BT::OutputPort<double>("distance", "The distance that needs to be traveled"),
+        BT::InputPort<double>("gap_to_point", "How much gap to leave to the point in m"),
+        BT::InputPort<geometry_msgs::msg::Point>("point", "The point to move to")
+      };
+    }
+
+    BT::NodeStatus tick() override
+    {
+      geometry_msgs::msg::Point point;
+      double gap_to_point;
+      double remaining_distance;
+      double orientation;
+      getInput("point", point);
+      getInput("gap_to_point", gap_to_point);
+      getInput("orientation", orientation);
+      getInput("distance", remaining_distance);
+
+      // calculate the distance to the point
+      double distance_to_move = sqrt(pow(point.x, 2) + pow(point.y, 2)) - gap_to_point;
+      if (distance_to_move < 0) {
+        RCLCPP_ERROR(node_->get_logger(), "Distance to move is negative: %.2f", distance_to_move);
+        return BT::NodeStatus::FAILURE;
+      }
+
+      // calculate the orientation in degree to the point
+      orientation = atan2(point.y, point.x) * 180 / M_PI;
+
+      RCLCPP_INFO(node_->get_logger(), "Move to point: %.2f, %.2f; distance: %.2f; orientation: %.2f", point.x, point.y, distance_to_move, orientation);
+      setOutput("distance", distance_to_move);
+      setOutput("orientation", orientation);
+
+      return BT::NodeStatus::SUCCESS;
+    }
+
+  private:
+    rclcpp::Node::SharedPtr node_;
+};
+
+
 /// @brief Register custom nodes with the BehaviorTreeFactory
 void registerNavigationCtrlNodes(BT::BehaviorTreeFactory& factory, const BT::RosNodeParams& params)
 {
@@ -311,6 +362,7 @@ void registerNavigationCtrlNodes(BT::BehaviorTreeFactory& factory, const BT::Ros
   factory.registerNodeType<NavCmdDriveOnHeading>("NavCmdDriveOnHeading", params);
   factory.registerNodeType<NavCmdBackUp>("NavCmdBackUp", params);
   factory.registerNodeType<NavCmdSpin>("NavCmdSpin", params);
+  factory.registerNodeType<NavCmdGetMoveToPoint>("NavCmdGetMoveToPoint", params);
 }
 
 // create plugins that can be loaded at run-time

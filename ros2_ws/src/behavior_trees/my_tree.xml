@@ -1,83 +1,172 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <root BTCPP_format="4"
-      main_tree_to_execute="InitArm">
-  <BehaviorTree ID="GetProductPosition">
-    <RetryUntilSuccessful num_attempts="5">
+      main_tree_to_execute="GetIntoPickPosition">
+  <BehaviorTree ID="FindProduct">
+    <RetryUntilSuccessful name="TryMovingToFindProduct"
+                          num_attempts="3">
       <Fallback>
+        <RetryUntilSuccessful name="TrySpinningToFindProduct"
+                              num_attempts="3">
+          <Fallback>
+            <SubTree ID="GetProductPosition"
+                     _autoremap="true"/>
+            <Sequence>
+              <QueueDouble value="{target_yaw}"
+                           queue="30;-60;30"/>
+              <ForceFailure>
+                <NavCmdSpin target_yaw="{target_yaw}"
+                            time_allowance="10"/>
+              </ForceFailure>
+            </Sequence>
+          </Fallback>
+        </RetryUntilSuccessful>
         <Sequence>
-          <ParallelAll max_failures="1">
-            <Scan2Position product_positions="{product_postitions}"
-                           detection_height="0.18"
-                           number_of_samples="10"/>
-            <RetryUntilSuccessful num_attempts="10">
-              <Fallback>
-                <DetectionBoxesClient detection_boxes="{detection_boxes}"
-                                      action_name="/detection_get_boxes"/>
-                <Delay delay_msec="5000">
-                  <AlwaysFailure/>
-                </Delay>
-              </Fallback>
-            </RetryUntilSuccessful>
-          </ParallelAll>
-          <SensorFusion product_point="{product_point}"
-                        product_color="WHITE"
-                        detection_boxes="{detection_boxes}"
-                        product_positions="{product_postitions}"/>
+          <RunOnce then_skip="true">
+            <ForceFailure>
+              <NavCmdBackUp distance="0.1"
+                            speed="0.1"
+                            time_allowance="10"/>
+            </ForceFailure>
+          </RunOnce>
+          <ForceFailure>
+            <NavCmdDriveOnHeading distance="0.2"
+                                  speed="0.1"
+                                  time_allowance="10"/>
+          </ForceFailure>
         </Sequence>
-        <Delay delay_msec="2000">
-          <AlwaysFailure/>
-        </Delay>
       </Fallback>
     </RetryUntilSuccessful>
   </BehaviorTree>
 
-  <BehaviorTree ID="InitArm">
-    <RetryUntilSuccessful num_attempts="3">
+  <BehaviorTree ID="GetIntoPickPosition">
+    <Sequence>
+      <Script code="debug := false"/>
+      <NavCmdSetInitPosition x="0.4"
+                             y="0"
+                             orientation="0"
+                             _skipIf="!debug"/>
+      <Script code="product_color:= &apos;RED&apos;"
+              _skipIf="!debug"/>
+      <SubTree ID="FindProduct"
+               _autoremap="true"/>
+      <Fallback>
+        <ArmIsPositionReachable goal_point="{product_postition}"/>
+        <Sequence>
+          <NavCmdGetMoveToPoint point="{product_postition}"
+                                gap_to_point="0.2"
+                                distance="{distance}"
+                                orientation="{orientation}"/>
+          <NavCmdSpin target_yaw="{orientation}"
+                      time_allowance="10"/>
+          <NavCmdDriveOnHeading distance="{distance}"
+                                speed="0.1"
+                                time_allowance="10"/>
+        </Sequence>
+      </Fallback>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="GetProductPosition">
+    <RetryUntilSuccessful num_attempts="2">
       <Sequence>
-        <Sleep msec="5000"/>
-        <MoveArmToHome/>
+        <ParallelAll max_failures="1">
+          <Scan2Position product_positions="{product_postitions}"
+                         detection_height="0.18"
+                         number_of_samples="10"/>
+          <RetryUntilSuccessful num_attempts="3">
+            <SFDetectionBoxesClient detection_boxes="{detection_boxes}"/>
+          </RetryUntilSuccessful>
+        </ParallelAll>
+        <SFCombineProductPositionData product_positions="{product_postitions}"
+                                      detection_boxes="{detection_boxes}"
+                                      product_color="{product_color}"
+                                      product_point="{product_postition}"/>
       </Sequence>
     </RetryUntilSuccessful>
   </BehaviorTree>
 
-  <BehaviorTree ID="MovePickPlace">
-    <Sequence name="root_squence">
-      <ParallelAll name="init_robot"
-                   max_failures="1">
-        <SubTree ID="InitArm"/>
+  <BehaviorTree ID="InitRobot">
+    <ParallelAll name="init_robot"
+                 max_failures="1">
+      <RetryUntilSuccessful num_attempts="3">
+        <ParallelAll max_failures="1">
+          <MoveArmToHome/>
+          <GripperOpen/>
+        </ParallelAll>
+      </RetryUntilSuccessful>
+      <RetryUntilSuccessful num_attempts="3">
         <NavCmdSetInitPosition x="0.15"
                                y="0"
-                               theta="0"
-                               action_name=""/>
-      </ParallelAll>
-      <Sequence name="get_product">
-        <RetryUntilSuccessful num_attempts="3">
-          <NavCmdGoToPose x="1.65"
-                          y="-0.18"
-                          theta="0"
-                          action_name=""/>
-        </RetryUntilSuccessful>
-        <SubTree ID="GetProductPosition"
-                 _autoremap="true"/>
-        <SubTree ID="PickProduct"
-                 _autoremap="true"/>
+                               orientation="0"/>
+      </RetryUntilSuccessful>
+    </ParallelAll>
+  </BehaviorTree>
+
+  <BehaviorTree ID="MainTree">
+    <Sequence name="root_squence">
+      <SubTree ID="InitRobot"/>
+      <Sequence name="fulfill_order">
+        <Script code="product_color:=&apos;BLUE"/>
+        <Sequence name="get_product">
+          <RetryUntilSuccessful num_attempts="3">
+            <NavCmdGoToPose x="1.65"
+                            y="-0.18"
+                            orientation="0"/>
+          </RetryUntilSuccessful>
+          <SubTree ID="GetIntoPickPosition"/>
+          <SubTree ID="PickProduct"
+                   _autoremap="false"/>
+        </Sequence>
+        <Sequence name="place_product">
+          <RetryUntilSuccessful num_attempts="3">
+            <NavCmdGoToPose x="0.32"
+                            y="-0.73"
+                            orientation="0"/>
+          </RetryUntilSuccessful>
+          <SubTree ID="PlaceProduct"/>
+        </Sequence>
+        <Sequence name="return_robot_to_init">
+          <RetryUntilSuccessful num_attempts="3">
+            <NavCmdGoToPose x="0.15"
+                            y="0"
+                            orientation="0"/>
+          </RetryUntilSuccessful>
+        </Sequence>
       </Sequence>
-      <Sequence name="place_product">
-        <RetryUntilSuccessful num_attempts="3">
-          <NavCmdGoToPose x="0.32"
-                          y="-0.73"
-                          theta="-95.3"
-                          action_name=""/>
-        </RetryUntilSuccessful>
-        <SubTree ID="PlaceProduct"/>
-      </Sequence>
-      <Sequence name="return_robot_to_init">
-        <RetryUntilSuccessful num_attempts="3">
-          <NavCmdGoToPose x="0.15"
-                          y="0"
-                          theta="0"
-                          action_name=""/>
-        </RetryUntilSuccessful>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="MainTreeMF">
+    <Sequence name="root_squence">
+      <SubTree ID="InitRobot"/>
+      <Sequence name="fulfill_order">
+        <Script code="product_color:=&apos;BLUE"/>
+        <Sequence name="get_product">
+          <RetryUntilSuccessful num_attempts="3">
+            <NavCmdGoToPose x="0.65"
+                            y="-0.09"
+                            orientation="-90"/>
+          </RetryUntilSuccessful>
+          <SubTree ID="GetProductPosition"
+                   _autoremap="true"/>
+          <SubTree ID="PickProduct"
+                   _autoremap="true"/>
+        </Sequence>
+        <Sequence name="place_product">
+          <RetryUntilSuccessful num_attempts="3">
+            <NavCmdGoToPose x="0.32"
+                            y="-0.73"
+                            orientation="0"/>
+          </RetryUntilSuccessful>
+          <SubTree ID="PlaceProduct"/>
+        </Sequence>
+        <Sequence name="return_robot_to_init">
+          <RetryUntilSuccessful num_attempts="3">
+            <NavCmdGoToPose x="0.15"
+                            y="0"
+                            orientation="0"/>
+          </RetryUntilSuccessful>
+        </Sequence>
       </Sequence>
     </Sequence>
   </BehaviorTree>
@@ -86,23 +175,19 @@
     <Sequence name="root_sequence">
       <NavCmdSetInitPosition x="0.15"
                              y="0"
-                             theta="0"
-                             action_name="/nav_set_init_position"/>
+                             orientation="0"/>
       <Sleep msec="3000"/>
       <NavCmdGoToPose x="1.55"
                       y="-0.18"
-                      theta="-2.0"
-                      action_name="/nav_go_to_pose"/>
+                      orientation="90"/>
       <Sleep msec="3000"/>
       <NavCmdGoToPose x="0.32"
                       y="-0.63"
-                      theta="-95.3"
-                      action_name="/nav_go_to_pose"/>
+                      orientation="90"/>
       <Sleep msec="3000"/>
       <NavCmdGoToPose x="0.15"
                       y="0"
-                      theta="0"
-                      action_name="/nav_go_to_pose"/>
+                      orientation="0"/>
     </Sequence>
   </BehaviorTree>
 
@@ -136,24 +221,16 @@
     </Sequence>
   </BehaviorTree>
 
-  <BehaviorTree ID="PublishReceivePoint">
-    <RetryUntilSuccessful num_attempts="20">
-      <Parallel failure_count="1"
-                success_count="2">
-        <Delay delay_msec="100">
-          <SubscribePoint point="{position}"
-                          topic_name="/product_position"/>
-        </Delay>
-      </Parallel>
-    </RetryUntilSuccessful>
-  </BehaviorTree>
-
   <BehaviorTree ID="TestTree">
     <AlwaysSuccess/>
   </BehaviorTree>
 
   <!-- Description of Node Models (used by Groot) -->
   <TreeNodesModel>
+    <Condition ID="ArmIsPositionReachable">
+      <input_port name="goal_point"
+                  type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to check if it is reachable</input_port>
+    </Condition>
     <Action ID="CreatePoint">
       <output_port name="point"
                    type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was created</output_port>
@@ -164,12 +241,6 @@
       <input_port name="x"
                   type="float">The x position of the point</input_port>
     </Action>
-    <Action ID="DetectionBoxesClient">
-      <output_port name="detection_boxes"
-                   type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The received detection boxes</output_port>
-      <input_port name="action_name"
-                  type="std::string">Action server name</input_port>
-    </Action>
     <Action ID="GripperClose"/>
     <Action ID="GripperOpen"/>
     <Action ID="MoveArmToHome"/>
@@ -177,25 +248,73 @@
       <input_port name="goal_point"
                   type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to move the arm to</input_port>
     </Action>
+    <Action ID="NavCmdBackUp">
+      <input_port name="distance"
+                  type="double">The distance to back up in m</input_port>
+      <input_port name="speed"
+                  type="double">The speed to back up at</input_port>
+      <input_port name="time_allowance"
+                  type="int">The time allowed to reach the goal in seconds</input_port>
+    </Action>
+    <Action ID="NavCmdDriveOnHeading">
+      <input_port name="distance"
+                  type="double">The distance to drive to in m</input_port>
+      <input_port name="speed"
+                  type="double">The speed to drive at</input_port>
+      <input_port name="time_allowance"
+                  type="int">The time allowed to reach the goal in seconds</input_port>
+    </Action>
+    <Action ID="NavCmdGetMoveToPoint">
+      <input_port name="point"
+                  type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point to move to</input_port>
+      <input_port name="gap_to_point"
+                  type="double">How much gap to leave to the point</input_port>
+      <output_port name="distance"
+                   type="double">The distance that needs to be traveled</output_port>
+      <output_port name="orientation"
+                   type="double">The orientation to spin to before traveling</output_port>
+    </Action>
     <Action ID="NavCmdGoToPose">
       <input_port name="x"
-                  type="double">The x position of the goal pose</input_port>
+                  type="double">The x position of the initial pose</input_port>
       <input_port name="y"
-                  type="double">The y position of the goal pose</input_port>
-      <input_port name="theta"
-                  type="double">The orientation of the goal pose</input_port>
-      <input_port name="action_name"
-                  type="std::string">Action server name</input_port>
+                  type="double">The y position of the initial pose</input_port>
+      <input_port name="orientation"
+                  type="double">The orientation of the initial pose in degrees</input_port>
     </Action>
     <Action ID="NavCmdSetInitPosition">
       <input_port name="x"
                   type="double">The x position of the initial pose</input_port>
       <input_port name="y"
                   type="double">The y position of the initial pose</input_port>
-      <input_port name="theta"
-                  type="double">The orientation of the initial pose</input_port>
-      <input_port name="action_name"
-                  type="std::string">Action server name</input_port>
+      <input_port name="orientation"
+                  type="double">The orientation of the initial pose in degrees</input_port>
+    </Action>
+    <Action ID="NavCmdSpin">
+      <input_port name="target_yaw"
+                  type="double">The angular distance to spin in degrees</input_port>
+      <input_port name="time_allowance"
+                  type="int">The time allowed to reach the goal in seconds</input_port>
+    </Action>
+    <Action ID="QueueDouble">
+      <output_port name="value"
+                   type="double"/>
+      <input_port name="queue"
+                  type="std::string_view"/>
+    </Action>
+    <Action ID="SFCombineProductPositionData">
+      <input_port name="product_positions"
+                  type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The positions of the detected products</input_port>
+      <input_port name="detection_boxes"
+                  type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The detection boxes of the detected products</input_port>
+      <input_port name="product_color"
+                  type="std::string">The color of the product to select</input_port>
+      <output_port name="product_point"
+                   type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The positions of the selected product</output_port>
+    </Action>
+    <Action ID="SFDetectionBoxesClient">
+      <output_port name="detection_boxes"
+                   type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The received detection boxes</output_port>
     </Action>
     <Action ID="Scan2Position">
       <output_port name="product_positions"
@@ -205,22 +324,6 @@
       <input_port name="number_of_samples"
                   type="unsigned long">The number of samples to process before returning their median</input_port>
     </Action>
-    <Action ID="SensorFusion">
-      <output_port name="product_point"
-                   type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The positions of the selected product</output_port>
-      <input_port name="product_color"
-                  type="std::string">The color of the product to select</input_port>
-      <input_port name="detection_boxes"
-                  type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The detection boxes of the detected products</input_port>
-      <input_port name="product_positions"
-                  type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The positions of the detected products</input_port>
-    </Action>
-    <Condition ID="SubscribePoint">
-      <output_port name="point"
-                   type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was received from the topic</output_port>
-      <input_port name="topic_name"
-                  type="std::string">The topic to subscribe to</input_port>
-    </Condition>
   </TreeNodesModel>
 
 </root>

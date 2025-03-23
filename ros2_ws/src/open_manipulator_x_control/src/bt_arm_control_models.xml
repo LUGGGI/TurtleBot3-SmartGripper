@@ -1,5 +1,8 @@
 <root BTCPP_format="4">
     <TreeNodesModel>
+        <Condition ID="ArmIsPositionReachable">
+            <input_port name="goal_point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to check if it is reachable</input_port>
+        </Condition>
         <Action ID="CreatePoint">
             <output_port name="point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was created</output_port>
             <input_port name="z" type="float">The z position of the point</input_port>

@@ -15,8 +15,8 @@
       <NavCmdBackUp distance="0.20"
                     speed="0.10"
                     time_allowance="20"/>
-      <NavSpin target_yaw="90.0"
-               time_allowance="20"/>
+      <NavCmdSpin target_yaw=""
+                  time_allowance=""/>
     </Sequence>
   </BehaviorTree>
 
@@ -40,8 +40,7 @@
   </BehaviorTree>
 
   <BehaviorTree ID="TestTree">
-    <NavSpin target_yaw="-15"
-             time_allowance="10"/>
+    <AlwaysSuccess/>
   </BehaviorTree>
 
   <!-- Description of Node Models (used by Groot) -->
@@ -78,7 +77,7 @@
       <input_port name="orientation"
                   type="double">The orientation of the initial pose in degrees</input_port>
     </Action>
-    <Action ID="NavSpin">
+    <Action ID="NavCmdSpin">
       <input_port name="target_yaw"
                   type="double">The angular distance to spin in degrees</input_port>
       <input_port name="time_allowance"
