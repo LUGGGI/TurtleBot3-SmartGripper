@@ -10,14 +10,18 @@ class GetDetectionBoxesClient : public BT::RosActionNode<turtlebot_interfaces::a
 {
   public:
     GetDetectionBoxesClient(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
-    : BT::RosActionNode<turtlebot_interfaces::action::DetGetBoxes>(name, config, params)
+    : BT::RosActionNode<turtlebot_interfaces::action::DetGetBoxes>(name, config, [&params] {
+        BT::RosNodeParams updated_params = params;
+        updated_params.default_port_value = "detection_get_boxes";
+        return updated_params;
+      }())
     {}
 
     static BT::PortsList providedPorts()
     {
-      return { providedBasicPorts({
+      return {
           BT::OutputPort<turtlebot_interfaces::msg::DetectionBoxes>("detection_boxes", "The received detection boxes") 
-        })};
+        };
     }
 
     bool setGoal(RosActionNode::Goal& goal) override;

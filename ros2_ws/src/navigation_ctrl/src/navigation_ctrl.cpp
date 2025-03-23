@@ -26,53 +26,52 @@
 
 using namespace turtlebot_interfaces::action;
 
-class NavCmdSetInitPosition : public BT::RosActionNode<NavSetInitPose>
+template <typename T>
+class NavCmdBaseClass: public BT::RosActionNode<T>
+{
+  public:
+    NavCmdBaseClass(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params, std::string action_name)
+      : BT::RosActionNode<T>(name, config, [&params, &action_name] { 
+        BT::RosNodeParams updated_params = params;
+        // using lambda expression to set the action server name
+        updated_params.default_port_value = action_name;
+        return updated_params; 
+      }())
+    {
+    }
+};
+
+
+class NavCmdSetInitPosition : public NavCmdBaseClass<NavSetInitPose>
 {
   public:
     NavCmdSetInitPosition(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
-      : BT::RosActionNode<NavSetInitPose>(name, config, params)
+      : NavCmdBaseClass<NavSetInitPose>(name, config, params, "nav_set_init_pose")
     {
     }
 
     static BT::PortsList providedPorts()
     {
-      return providedBasicPorts({
-        BT::InputPort<double>("x", "The x position of the initial pose"),
+      return{
+        BT::InputPort<double>("orientation", "The orientation of the initial pose in degrees"),
         BT::InputPort<double>("y", "The y position of the initial pose"),
-        BT::InputPort<double>("theta", "The orientation of the initial pose")
-      });
+        BT::InputPort<double>("x", "The x position of the initial pose")
+      };
     }
 
     bool setGoal(RosActionNode::Goal& goal) override
     {
-      // get the x, y, and theta values from the input ports
-      auto x = getInput<double>("x");
-      if (!x){
-        throw BT::RuntimeError("missing required input [x]: ", x.error());
-      }
-      auto y = getInput<double>("y");
-      if (!y){
-        throw BT::RuntimeError("missing required input [y]: ", y.error());
-      }
-      auto theta = getInput<double>("theta");
-      if (!theta){
-        throw BT::RuntimeError("missing required input [theta]: ", theta.error());
-      }
+      double orientation;
+      getInput("x", goal.pose.position.x);
+      getInput("y", goal.pose.position.y);
+      getInput("orientation", orientation);
 
-      
-      // create Pose message
-      geometry_msgs::msg::Pose pose;
-      pose.position.x = x.value();
-      pose.position.y = y.value();
-      // get the quaternion from theta
+      // get the quaternion from orientation
       tf2::Quaternion quaternion;
-      quaternion.setRPY(0, 0, theta.value() * M_PI / 180);
-      pose.orientation = tf2::toMsg(quaternion);
+      quaternion.setRPY(0, 0, orientation * M_PI / 180);
+      goal.pose.orientation = tf2::toMsg(quaternion);
       
-      RCLCPP_INFO(logger(), "Setting initial position: %.2f, %.2f, %.2f; q: (%.2f, %.2f, %.2f, %.2f)", x.value(), y.value(), theta.value(), pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w);
-
-      // set the the request
-      goal.pose = pose;
+      RCLCPP_INFO(logger(), "Setting initial position: %.2f, %.2f, %.2f; q: (%.2f, %.2f, %.2f, %.2f)", goal.pose.position.x, goal.pose.position.y, orientation, goal.pose.orientation.x, goal.pose.orientation.y, goal.pose.orientation.z, goal.pose.orientation.w);
 
       return true;
     }
@@ -95,52 +94,36 @@ class NavCmdSetInitPosition : public BT::RosActionNode<NavSetInitPose>
 };
 
 
-class NavCmdGoToPose : public BT::RosActionNode<NavGoToPose>
+class NavCmdGoToPose : public NavCmdBaseClass<NavGoToPose>
 {
   public:
     NavCmdGoToPose(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
-      : BT::RosActionNode<NavGoToPose>(name, config, params)
+      : NavCmdBaseClass<NavGoToPose>(name, config, params, "nav_go_to_pose")
     {
     }
 
     static BT::PortsList providedPorts()
     {
-      return providedBasicPorts({
-        BT::InputPort<double>("x", "The x position of the goal pose"),
-        BT::InputPort<double>("y", "The y position of the goal pose"),
-        BT::InputPort<double>("theta", "The orientation of the goal pose")
-      });
+      return{
+        BT::InputPort<double>("orientation", "The orientation of the initial pose in degrees"),
+        BT::InputPort<double>("y", "The y position of the initial pose"),
+        BT::InputPort<double>("x", "The x position of the initial pose")
+      };
     }
 
     bool setGoal(RosActionNode::Goal& goal) override
     {
-      // get the x, y, and theta values from the input ports
-      auto x = getInput<double>("x");
-      if (!x){
-        throw BT::RuntimeError("missing required input [x]: ", x.error());
-      }
-      auto y = getInput<double>("y");
-      if (!y){
-        throw BT::RuntimeError("missing required input [y]: ", y.error());
-      }
-      auto theta = getInput<double>("theta");
-      if (!theta){
-        throw BT::RuntimeError("missing required input [theta]: ", theta.error());
-      }
-      
-      // create Pose message
-      geometry_msgs::msg::Pose pose;
-      pose.position.x = x.value();
-      pose.position.y = y.value();
-      // get the quaternion from theta
-      tf2::Quaternion quaternion;
-      quaternion.setRPY(0, 0, theta.value() * M_PI / 180);
-      pose.orientation = tf2::toMsg(quaternion);
-      
-      RCLCPP_INFO(logger(), "Go to pose: %.2f, %.2f, %.2f; q: (%.2f, %.2f, %.2f, %.2f)", x.value(), y.value(), theta.value(), pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w);
+      double orientation;
+      getInput("x", goal.pose.position.x);
+      getInput("y", goal.pose.position.y);
+      getInput("orientation", orientation);
 
-      // set the the request
-      goal.pose = pose;
+      // get the quaternion from orientation
+      tf2::Quaternion quaternion;
+      quaternion.setRPY(0, 0, orientation * M_PI / 180);
+      goal.pose.orientation = tf2::toMsg(quaternion);
+      
+      RCLCPP_INFO(logger(), "Go to pose %.2f, %.2f, %.2f; q: (%.2f, %.2f, %.2f, %.2f)", goal.pose.position.x, goal.pose.position.y, orientation, goal.pose.orientation.x, goal.pose.orientation.y, goal.pose.orientation.z, goal.pose.orientation.w);
 
       return true;
     }
@@ -166,47 +149,33 @@ class NavCmdGoToPose : public BT::RosActionNode<NavGoToPose>
     }
 };
 
-class NavCmdDriveOnHeading : public BT::RosActionNode<nav2_msgs::action::DriveOnHeading>
+
+class NavCmdDriveOnHeading : public NavCmdBaseClass<nav2_msgs::action::DriveOnHeading>
 {
   public:
     NavCmdDriveOnHeading(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
-      : BT::RosActionNode<nav2_msgs::action::DriveOnHeading>(name, config, params)
+      : NavCmdBaseClass<nav2_msgs::action::DriveOnHeading>(name, config, params, "drive_on_heading")
     {
     }
 
     static BT::PortsList providedPorts()
     {
-      return providedBasicPorts({
-        BT::InputPort<float>("distance", "The distance to drive to in m"),
-        BT::InputPort<float>("speed", "The speed to drive at"),
-        BT::InputPort<int>("time_allowance", "The time allowed to reach the goal in seconds")
-      });
+      return {
+        BT::InputPort<int>("time_allowance", "The time allowed to reach the goal in seconds"),
+        BT::InputPort<double>("speed", "The speed to drive at"),
+        BT::InputPort<double>("distance", "The distance to drive to in m")
+      };
     }
 
     bool setGoal(RosActionNode::Goal& goal) override
     {
       // get the heading and speed values from the input ports
-      auto distance = getInput<float>("distance");
-      if (!distance){
-        throw BT::RuntimeError("missing required input [distance]: ", distance.error());
-      }
-      auto speed = getInput<float>("speed");
-      if (!speed){
-        throw BT::RuntimeError("missing required input [speed]: ", speed.error());
-      }
-      auto time_allowance = getInput<int>("time_allowance");
-      if (!time_allowance){
-        throw BT::RuntimeError("missing required input [time_allowance]: ", time_allowance.error());
-      }
+      getInput("distance", goal.target.x);
+      getInput("speed", goal.speed);
+      getInput("time_allowance", goal.time_allowance.sec);
 
-      RCLCPP_INFO(logger(), "Drive %.2f m on heading at %.2f m/s", distance.value(), speed.value());
-      
-      // set the the request
-      goal.target = geometry_msgs::msg::Point();
-      goal.target.x = distance.value();
-      goal.speed = speed.value();
-      goal.time_allowance = builtin_interfaces::msg::Duration();
-      goal.time_allowance.sec = time_allowance.value();
+      RCLCPP_INFO(logger(), "Drive %.2f m on heading at %.2f m/s", goal.target.x, goal.speed);
+
       return true;
     }
 
@@ -232,47 +201,32 @@ class NavCmdDriveOnHeading : public BT::RosActionNode<nav2_msgs::action::DriveOn
 };
 
 
-class NavCmdBackUp : public BT::RosActionNode<nav2_msgs::action::BackUp>
+class NavCmdBackUp : public NavCmdBaseClass<nav2_msgs::action::BackUp>
 {
   public:
     NavCmdBackUp(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
-      : BT::RosActionNode<nav2_msgs::action::BackUp>(name, config, params)
+      : NavCmdBaseClass<nav2_msgs::action::BackUp>(name, config, params, "backup")
     {
     }
 
     static BT::PortsList providedPorts()
     {
-      return providedBasicPorts({
-        BT::InputPort<float>("distance", "The distance to back up in m"),
-        BT::InputPort<float>("speed", "The speed to back up at"),
-        BT::InputPort<int>("time_allowance", "The time allowed to reach the goal in seconds")
-      });
+      return {
+        BT::InputPort<int>("time_allowance", "The time allowed to reach the goal in seconds"),
+        BT::InputPort<double>("speed", "The speed to back up at"),
+        BT::InputPort<double>("distance", "The distance to back up in m")
+      };
     }
 
     bool setGoal(RosActionNode::Goal& goal) override
     {
       // get the heading and speed values from the input ports
-      auto distance = getInput<float>("distance");
-      if (!distance){
-        throw BT::RuntimeError("missing required input [distance]: ", distance.error());
-      }
-      auto speed = getInput<float>("speed");
-      if (!speed){
-        throw BT::RuntimeError("missing required input [speed]: ", speed.error());
-      }
-      auto time_allowance = getInput<int>("time_allowance");
-      if (!time_allowance){
-        throw BT::RuntimeError("missing required input [time_allowance]: ", time_allowance.error());
-      }
+      getInput("distance", goal.target.x);
+      getInput("speed", goal.speed);
+      getInput("time_allowance", goal.time_allowance.sec);
 
-      RCLCPP_INFO(logger(), "Back up %.2f m at %.2f m/s", distance.value(), speed.value());
-      
-      // set the the request
-      goal.target = geometry_msgs::msg::Point();
-      goal.target.x = distance.value();
-      goal.speed = speed.value();
-      goal.time_allowance = builtin_interfaces::msg::Duration();
-      goal.time_allowance.sec = time_allowance.value();
+      RCLCPP_INFO(logger(), "Back up %.2f m on heading at %.2f m/s", goal.target.x, goal.speed);
+
       return true;
     }
 
@@ -299,40 +253,31 @@ class NavCmdBackUp : public BT::RosActionNode<nav2_msgs::action::BackUp>
 };
 
 
-class NavSpin : public BT::RosActionNode<nav2_msgs::action::Spin>
+class NavCmdSpin : public NavCmdBaseClass<nav2_msgs::action::Spin>
 {
   public:
-    NavSpin(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
-      : BT::RosActionNode<nav2_msgs::action::Spin>(name, config, params)
+    NavCmdSpin(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
+      : NavCmdBaseClass<nav2_msgs::action::Spin>(name, config, params, "spin")
     {
     }
 
     static BT::PortsList providedPorts()
     {
-      return providedBasicPorts({
-        BT::InputPort<float>("target_yaw", "The angular distance to spin in degrees"),
-        BT::InputPort<int>("time_allowance", "The time allowed to reach the goal in seconds")
-      });
+      return {
+        BT::InputPort<int>("time_allowance", "The time allowed to reach the goal in seconds"),
+        BT::InputPort<double>("target_yaw", "The angular distance to spin in degrees")
+      };
     }
 
     bool setGoal(RosActionNode::Goal& goal) override
     {
-      // get the heading and speed values from the input ports
-      auto target_yaw = getInput<float>("target_yaw");
-      if (!target_yaw){
-        throw BT::RuntimeError("missing required input [target_yaw]: ", target_yaw.error());
-      }
-      auto time_allowance = getInput<int>("time_allowance");
-      if (!time_allowance){
-        throw BT::RuntimeError("missing required input [time_allowance]: ", time_allowance.error());
-      }
+      // get the target yaw and time allowance values from the input ports
+      getInput("target_yaw", goal.target_yaw);
+      getInput("time_allowance", goal.time_allowance.sec);
 
-      RCLCPP_INFO(logger(), "Spin %.2f degrees", target_yaw.value());
+      RCLCPP_INFO(logger(), "Spin %.2f degrees", goal.target_yaw);
+      goal.target_yaw *= M_PI / 180;  // convert to radians
       
-      // set the the request
-      goal.target_yaw = target_yaw.value() * M_PI / 180;
-      goal.time_allowance = builtin_interfaces::msg::Duration();
-      goal.time_allowance.sec = time_allowance.value();
       return true;
     }
 
@@ -358,14 +303,20 @@ class NavSpin : public BT::RosActionNode<nav2_msgs::action::Spin>
 };
 
 
-// create plugins that can be loaded at run-time
-BT_REGISTER_ROS_NODES(factory, params)
+/// @brief Register custom nodes with the BehaviorTreeFactory
+void registerNavigationCtrlNodes(BT::BehaviorTreeFactory& factory, const BT::RosNodeParams& params)
 {
   factory.registerNodeType<NavCmdSetInitPosition>("NavCmdSetInitPosition", params);
   factory.registerNodeType<NavCmdGoToPose>("NavCmdGoToPose", params);
   factory.registerNodeType<NavCmdDriveOnHeading>("NavCmdDriveOnHeading", params);
   factory.registerNodeType<NavCmdBackUp>("NavCmdBackUp", params);
-  factory.registerNodeType<NavSpin>("NavSpin", params);
+  factory.registerNodeType<NavCmdSpin>("NavCmdSpin", params);
+}
+
+// create plugins that can be loaded at run-time
+BT_REGISTER_ROS_NODES(factory, params)
+{
+  registerNavigationCtrlNodes(factory, params);
 }
 
 
@@ -378,12 +329,8 @@ int main(int argc, char ** argv)
   auto navigation_ctrl_node = rclcpp::Node::make_shared("NavigationCtrl");
   BT::RosNodeParams params(navigation_ctrl_node);
   // params.server_timeout = std::chrono::seconds(60);
-  // params.wait_for_server_timeout = std::chrono::seconds(10);
-  factory.registerNodeType<NavCmdSetInitPosition>("NavCmdSetInitPosition", params);
-  factory.registerNodeType<NavCmdGoToPose>("NavCmdGoToPose", params);
-  factory.registerNodeType<NavCmdDriveOnHeading>("NavCmdDriveOnHeading", params);
-  factory.registerNodeType<NavCmdBackUp>("NavCmdBackUp", params);
-  factory.registerNodeType<NavSpin>("NavSpin", params);
+  params.wait_for_server_timeout = std::chrono::seconds(10);
+  registerNavigationCtrlNodes(factory, params);
 
   // create TreeNode model for Groot and save to file
   std::ofstream file("/home/ros/TurtleBot/ros2_ws/src/navigation_ctrl/src/bt_navigation_ctrl_models.xml");

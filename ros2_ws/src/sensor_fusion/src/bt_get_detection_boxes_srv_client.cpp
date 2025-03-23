@@ -41,5 +41,5 @@ BT::NodeStatus GetDetectionBoxesClient::onFeedback(const std::shared_ptr<const F
 // create plugin that can be loaded at run-time
 BT_REGISTER_ROS_NODES(factory, params)
 {
-    factory.registerNodeType<GetDetectionBoxesClient>("DetectionBoxesClient", params);
+    factory.registerNodeType<GetDetectionBoxesClient>("SFDetectionBoxesClient", params);
 }
