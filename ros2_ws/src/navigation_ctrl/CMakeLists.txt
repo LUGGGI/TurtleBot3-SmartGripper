@@ -7,7 +7,7 @@ endif()
 
 # set build options toggle with:
 # --cmake-args -DBUILD_NON_PLUGIN=ON
-option(BUILD_NON_PLUGIN "Build the non-plugin version" OFF)
+option(BUILD_NON_PLUGIN "Build the non-plugin version" On)
 # --cmake-args -DBUILD_PLUGIN=OFF
 option(BUILD_PLUGIN "Build the plugin version" ON)
 
