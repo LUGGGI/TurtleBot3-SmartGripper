@@ -4,12 +4,14 @@
 #include <ament_index_cpp/get_package_share_directory.hpp>
 
 #include "rclcpp/rclcpp.hpp"
+#include <geometry_msgs/msg/point.hpp>
 
 #include "behaviortree_cpp/bt_factory.h"
 #include "behaviortree_cpp/xml_parsing.h"
 #include "behaviortree_cpp/loggers/groot2_publisher.h"
 #include "behaviortree_cpp/loggers/bt_file_logger_v2.h"
 #include "behaviortree_cpp/loggers/bt_cout_logger.h"
+#include "behaviortree_cpp/loggers/bt_minitrace_logger.h"
 #include "behaviortree_ros2/tree_execution_server.hpp"
 #include "behaviortree_ros2/plugins.hpp"
 
@@ -49,6 +51,29 @@ class RosBTNode
   private:
     rclcpp::Node::SharedPtr node_;
 };
+
+// Template specialization to converts a string to geometry_msgs::msg::Point
+namespace BT
+{
+
+    template <> inline geometry_msgs::msg::Point convertFromString(StringView str)
+    {
+        // We expect real numbers separated by semicolons
+        auto parts = splitString(str, ';');
+        if (parts.size() != 3)
+        {
+            throw RuntimeError("invalid input, expected 3 values: x;y;z");
+        }
+        else
+        {
+            geometry_msgs::msg::Point output;
+            output.x     = convertFromString<double>(parts[0]);
+            output.y     = convertFromString<double>(parts[1]);
+            output.z     = convertFromString<double>(parts[2]);
+            return output;
+        }
+    }
+} // end namespace BT
 
 
 int main(int argc, char ** argv)
@@ -101,6 +126,7 @@ int main(int argc, char ** argv)
   // register custom BT nodes
   factory.registerFromPlugin(scan2position_plugins_path + "libscan2position_plugin.so");
   factory.registerFromPlugin(arm_control_plugins_path + "libopen_manipulator_x_control_plugin.so");
+  factory.registerFromPlugin(arm_control_plugins_path + "libgripper_control_plugin.so");
   factory.registerFromPlugin(sensor_fusion_plugins_path + "libsensor_fusion_plugin.so");
   
   // load behavior tree from file
@@ -109,8 +135,9 @@ int main(int argc, char ** argv)
   // create logger
   const unsigned port = 1667;
   BT::Groot2Publisher publisher(tree, port);
-  BT::FileLogger2 file_logger2(tree, "bt_trace.btlog");
+  // BT::FileLogger2 file_logger2(tree, "bt_trace.btlog");
   BT::StdCoutLogger cout_logger(tree);
+  BT::MinitraceLogger minitrace_logger(tree, "minitrace.json");
 
   tree.tickWhileRunning();
 

@@ -12,6 +12,7 @@ option(BUILD_PLUGIN "Build the plugin version" OFF)
 set(dependencies
   ament_index_cpp
   rclcpp
+  geometry_msgs
   behaviortree_cpp
   behaviortree_ros2
 )
