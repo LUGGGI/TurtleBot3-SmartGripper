@@ -161,7 +161,7 @@ class NavCmdDriveOnHeading : public NavCmdBaseClass<nav2_msgs::action::DriveOnHe
     static BT::PortsList providedPorts()
     {
       return {
-        BT::InputPort<int>("time_allowance", "The time allowed to reach the goal in seconds"),
+        BT::InputPort<int>("time_allowance", 10, "The time allowed to reach the goal in seconds"),
         BT::InputPort<double>("speed", "The speed to drive at"),
         BT::InputPort<double>("distance", "The distance to drive to in m")
       };
@@ -212,7 +212,7 @@ class NavCmdBackUp : public NavCmdBaseClass<nav2_msgs::action::BackUp>
     static BT::PortsList providedPorts()
     {
       return {
-        BT::InputPort<int>("time_allowance", "The time allowed to reach the goal in seconds"),
+        BT::InputPort<int>("time_allowance", 10, "The time allowed to reach the goal in seconds"),
         BT::InputPort<double>("speed", "The speed to back up at"),
         BT::InputPort<double>("distance", "The distance to back up in m")
       };
@@ -264,7 +264,7 @@ class NavCmdSpin : public NavCmdBaseClass<nav2_msgs::action::Spin>
     static BT::PortsList providedPorts()
     {
       return {
-        BT::InputPort<int>("time_allowance", "The time allowed to reach the goal in seconds"),
+        BT::InputPort<int>("time_allowance", 10, "The time allowed to reach the goal in seconds"),
         BT::InputPort<double>("target_yaw", "The angular distance to spin in degrees")
       };
     }

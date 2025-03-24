@@ -74,10 +74,13 @@ class CombineProductPositionData : public BT::SyncActionNode
       // process data
 
       // filter detection boxes with confidence below the minimum confidence
-      detection_boxes = filter_detection_boxes(detection_boxes);
+      // detection_boxes = filter_detection_boxes(detection_boxes);
 
       // get the combined products data
       std::vector<CombinedProductData> combined_products = combine_product_data(product_positions, detection_boxes);
+
+      // remove duplicates
+      remove_duplicates(combined_products);
 
       Point product_point;
       try {
@@ -166,7 +169,7 @@ class CombineProductPositionData : public BT::SyncActionNode
       // calculate the angle of the detection boxes
       for (auto box : detection_boxes.boxes) {
         boxes_angle.push_back(ANGLE_INCREMENT * box.x_position - ANGLE_CENTER);
-        RCLCPP_DEBUG(node_->get_logger(), "Detection box: %s at angle: %.1f°", box.name.c_str(), boxes_angle.back());
+        RCLCPP_INFO(node_->get_logger(), "Detection box: %s at angle: %.1f°", box.name.c_str(), boxes_angle.back());
       }
 
       // calculate the angle of the product position
@@ -204,6 +207,25 @@ class CombineProductPositionData : public BT::SyncActionNode
       }
 
       return combined_products;
+    }
+
+
+    /// @brief check if any combined products use the same detection box. If so remove the one with the lower confidence.
+    /// @param combined_products (std::vector<CombinedProductData>&) the combined products data
+    void remove_duplicates(std::vector<CombinedProductData>& combined_products)
+    {
+      for (size_t i = 0; i < combined_products.size(); i++) {
+        for (size_t j = i + 1; j < combined_products.size(); j++) {
+          if (combined_products[i].detection_box.x_position == combined_products[j].detection_box.x_position) {
+            if (combined_products[i].detection_box.confidence < combined_products[j].detection_box.confidence) {
+              combined_products.erase(combined_products.begin() + i);
+            }
+            else {
+              combined_products.erase(combined_products.begin() + j);
+            }
+          }
+        }
+      }
     }
 
 

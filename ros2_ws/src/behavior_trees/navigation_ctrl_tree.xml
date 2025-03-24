@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <root BTCPP_format="4"
-      main_tree_to_execute="TestTree">
+      main_tree_to_execute="TestTree2">
   <BehaviorTree ID="MainTree">
     <Sequence name="root_sequence">
       <NavCmdSetInitPosition x="0.15"
@@ -15,8 +15,7 @@
       <NavCmdBackUp distance="0.20"
                     speed="0.10"
                     time_allowance="20"/>
-      <NavCmdSpin target_yaw=""
-                  time_allowance=""/>
+      <NavCmdSpin target_yaw=""/>
     </Sequence>
   </BehaviorTree>
 
@@ -40,6 +39,12 @@
   </BehaviorTree>
 
   <BehaviorTree ID="TestTree">
+    <NavCmdDriveOnHeading distance="0.5"
+                          speed="0.1"
+                          time_allowance="10"/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="TestTree2">
     <AlwaysSuccess/>
   </BehaviorTree>
 
@@ -51,6 +56,7 @@
       <input_port name="speed"
                   type="double">The speed to back up at</input_port>
       <input_port name="time_allowance"
+                  default="10"
                   type="int">The time allowed to reach the goal in seconds</input_port>
     </Action>
     <Action ID="NavCmdDriveOnHeading">
@@ -59,6 +65,7 @@
       <input_port name="speed"
                   type="double">The speed to drive at</input_port>
       <input_port name="time_allowance"
+                  default="10"
                   type="int">The time allowed to reach the goal in seconds</input_port>
     </Action>
     <Action ID="NavCmdGoToPose">
@@ -81,6 +88,7 @@
       <input_port name="target_yaw"
                   type="double">The angular distance to spin in degrees</input_port>
       <input_port name="time_allowance"
+                  default="10"
                   type="int">The time allowed to reach the goal in seconds</input_port>
     </Action>
   </TreeNodesModel>

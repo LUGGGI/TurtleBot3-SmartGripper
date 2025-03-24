@@ -12,7 +12,8 @@
     <!-- Description of Node Models (used by Groot) -->
     <TreeNodesModel>
         <Condition ID="ArmIsPositionReachable">
-            <input_port name="goal_point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to check if it is reachable</input_port>
+            <input_port name="goal_point" default="{product_position}" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to check if it is reachable</input_port>
+            <input_port name="max_reach" default="0.350000" type="double">The max reach of the arm in meters</input_port>
         </Condition>
         <Action ID="CreatePoint">
             <output_port name="point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was created</output_port>
@@ -20,12 +21,23 @@
             <input_port name="y" type="float">The y position of the point</input_port>
             <input_port name="x" type="float">The x position of the point</input_port>
         </Action>
+        <SubTree ID="FindProduct" editable="true">
+            <input_port name="product_color" default="{product_color}">The product color to search for</input_port>
+            <output_port name="product_position" default="{product_position}">The position of the detected product</output_port>
+        </SubTree>
+        <SubTree ID="GetProductPosition" editable="true">
+            <input_port name="product_color" default="{product_color}">The product color to search for</input_port>
+            <output_port name="product_position" default="{product_position}">The position of the detected product</output_port>
+        </SubTree>
         <Action ID="GripperClose"/>
         <Action ID="GripperOpen"/>
         <Action ID="MoveArmToHome"/>
         <Action ID="MoveArmToPosition">
             <input_port name="goal_point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to move the arm to</input_port>
         </Action>
+        <SubTree ID="MoveToPickPosition" editable="true">
+            <input_port name="product_color" default="{product_color}">The product color to search for</input_port>
+        </SubTree>
         <Action ID="NavCmdBackUp">
             <input_port name="distance" type="double">The distance to back up in m</input_port>
             <input_port name="speed" type="double">The speed to back up at</input_port>
@@ -56,6 +68,9 @@
             <input_port name="target_yaw" type="double">The angular distance to spin in degrees</input_port>
             <input_port name="time_allowance" type="int">The time allowed to reach the goal in seconds</input_port>
         </Action>
+        <SubTree ID="PickProduct" editable="true">
+            <input_port name="product_color" default="{product_color}">The product color to search for</input_port>
+        </SubTree>
         <Condition ID="PublishPoint">
             <input_port name="product_positions" type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The positions to publish</input_port>
             <input_port name="topic_name" type="std::string">The topic to publish to</input_port>
@@ -82,5 +97,8 @@
             <output_port name="point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was received from the topic</output_port>
             <input_port name="topic_name" type="std::string">The topic to subscribe to</input_port>
         </Condition>
+        <SubTree ID="TestTreeSub" editable="true">
+            <output_port name="positions" default="{position}"/>
+        </SubTree>
     </TreeNodesModel>
 </root>

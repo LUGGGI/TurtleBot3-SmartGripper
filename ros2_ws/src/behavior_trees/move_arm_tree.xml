@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <root BTCPP_format="4"
-      main_tree_to_execute="TestTree2">
+      main_tree_to_execute="TestTree">
   <BehaviorTree ID="MainTree">
     <Sequence>
       <Repeat num_cycles="1">
@@ -46,12 +46,9 @@
 
   <BehaviorTree ID="TestTree">
     <Sequence>
-      <ParallelAll max_failures="1">
-        <GripperClose/>
-        <MoveArmToHome/>
-      </ParallelAll>
-      <Sleep msec="3000"/>
-      <GripperOpen/>
+      <Script code="product_position := &apos;0.4;0.0;0.18&apos;"/>
+      <ArmIsPositionReachable goal_point="{product_position}"
+                              max_reach="0.350000"/>
     </Sequence>
   </BehaviorTree>
 
@@ -61,6 +58,14 @@
 
   <!-- Description of Node Models (used by Groot) -->
   <TreeNodesModel>
+    <Condition ID="ArmIsPositionReachable">
+      <input_port name="goal_point"
+                  default="{product_position}"
+                  type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to check if it is reachable</input_port>
+      <input_port name="max_reach"
+                  default="0.350000"
+                  type="double">The max reach of the arm in meters</input_port>
+    </Condition>
     <Action ID="CreatePoint">
       <output_port name="point"
                    type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was created</output_port>
