@@ -41,14 +41,40 @@ ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{orientatio
 #include "behaviortree_cpp/behavior_tree.h"
 #include "behaviortree_cpp/bt_factory.h"
 #include "behaviortree_cpp/xml_parsing.h"
+#include "behaviortree_cpp/loggers/bt_cout_logger.h"
 
 #include "../include/open_manipulator_x_control/bt_subscribe_point_node.hpp"
+// #include "../include/open_manipulator_x_control/gripper_control.hpp"
 
 // offset between position of connection of arm to robot and origin of coordinate system
 #define ORIGIN_OFFSET_X 0.08
 
 #define STD_PITCH 0.15 // rad
-#define MAX_REACH 0.35 // meters, measured from the arm fix point
+
+
+// Template specialization to converts a string to geometry_msgs::msg::Point
+namespace BT
+{
+
+    template <> inline geometry_msgs::msg::Point_<std::allocator<void>> convertFromString(StringView str)
+    {
+        // We expect real numbers separated by semicolons
+        auto parts = splitString(str, ';');
+        if (parts.size() != 3)
+        {
+            throw RuntimeError("invalid input, expected 3 values: x;y;z");
+        }
+        else
+        {
+            geometry_msgs::msg::Point output;
+            output.x     = convertFromString<double>(parts[0]);
+            output.y     = convertFromString<double>(parts[1]);
+            output.z     = convertFromString<double>(parts[2]);
+            return output;
+        }
+    }
+} // end namespace BT
+
 
 class ArmControl
 {
@@ -269,125 +295,6 @@ class BTMoveArmToHomeNode : public BT::ThreadedAction
         std::shared_ptr<ArmControl> arm_control;
 };
 
-/// @brief GripperControl, this class will open and close the gripper
-class GripperControl
-{
-    public:
-        GripperControl()
-        {
-            // create ROS node
-            node_ = std::make_shared<rclcpp::Node>("GripperControl", rclcpp::NodeOptions().automatically_declare_parameters_from_overrides(true));
-
-            RCLCPP_INFO(node_->get_logger(), "Gripper Control Node Started!");
-
-            move_group_interface = std::make_shared<moveit::planning_interface::MoveGroupInterface>(node_, "gripper");
-
-        }
-        ~GripperControl()
-        {
-            RCLCPP_INFO(node_->get_logger(), "Gripper Control Node Stopped!");
-        }
-
-        /// @brief open the gripper
-        /// @return True if the gripper was opened, false for failed planing request
-        bool open_gripper() 
-        {
-            return set_gripper_to("open");
-        }
-
-        /// @brief close the gripper
-        /// @return True if the gripper was closed, false for failed planing request
-        bool close_gripper() 
-        {
-            return set_gripper_to("close");
-        }
-
-    private:
-
-        /// @brief set the gripper to the desired target
-        bool set_gripper_to(const std::string& target) 
-        {
-            // set the target pose
-            move_group_interface->setNamedTarget(target);
-
-            // Create a plan to that target pose
-            auto [success, plan] = [this]{
-                moveit::planning_interface::MoveGroupInterface::Plan msg;
-                auto const ok = static_cast<bool>(move_group_interface->plan(msg));
-                return std::make_pair(ok, msg);
-            }();
-
-            // Execute the plan
-            if(success) {
-                move_group_interface->execute(plan);
-                return true;
-            }
-
-            RCLCPP_ERROR(node_->get_logger(), "Planing failed!");
-            return false;
-        }
-
-        std::shared_ptr<rclcpp::Node> node_;
-        std::shared_ptr<moveit::planning_interface::MoveGroupInterface> move_group_interface;
-};
-
-/// @brief BTGripperOpenNode, this class will open the gripper
-class BTGripperOpenNode : public BT::ThreadedAction
-{
-    public:
-        BTGripperOpenNode(const std::string& name)
-            : BT::ThreadedAction(name, {})
-        {
-            RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Gripper Open Node Started!");
-        }
-
-        BT::NodeStatus tick() override
-        {
-            // if node is not spinning, start spinning
-            if (gripper_control == nullptr) {
-                gripper_control = std::make_shared<GripperControl>();
-            }
-            
-            // open the gripper
-            if (gripper_control->open_gripper() == false) {
-                return BT::NodeStatus::FAILURE;
-            }
-
-            return BT::NodeStatus::SUCCESS;
-        }
-    
-    private:
-        std::shared_ptr<GripperControl> gripper_control;
-};
-
-/// @brief BTGripperCloseNode, this class will close the gripper
-class BTGripperCloseNode : public BT::ThreadedAction
-{
-    public:
-        BTGripperCloseNode(const std::string& name)
-            : BT::ThreadedAction(name, {})
-        {
-            RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Gripper Close Node Started!");
-        }
-
-        BT::NodeStatus tick() override
-        {
-            // if node is not spinning, start spinning
-            if (gripper_control == nullptr) {
-                gripper_control = std::make_shared<GripperControl>();
-            }
-            
-            // close the gripper
-            if (gripper_control->close_gripper() == false) {
-                return BT::NodeStatus::FAILURE;
-            }
-
-            return BT::NodeStatus::SUCCESS;
-        }
-    
-    private:
-        std::shared_ptr<GripperControl> gripper_control;
-};
 
 /// @brief BTCreatePointNode, this class will create a point message
 class BTCreatePointNode : public BT::SyncActionNode
@@ -448,20 +355,23 @@ class ArmIsPositionReachable : public BT::ConditionNode
         static BT::PortsList providedPorts()
         {
             return {
-                BT::InputPort<geometry_msgs::msg::Point>("goal_point", "The goal point to check if it is reachable")
+                BT::InputPort<double>("max_reach", 0.35, "The max reach of the arm in meters"),
+                BT::InputPort<geometry_msgs::msg::Point>("goal_point", "{product_position}", "The goal point to check if it is reachable")
             };
         }
 
         BT::NodeStatus tick() override
         {
             geometry_msgs::msg::Point goal_point;
+            double max_reach;
             getInput("goal_point", goal_point);
+            getInput("max_reach", max_reach);
 
             // calculate the distance to the goal point
             double distance = sqrt(pow(goal_point.x, 2) + pow(goal_point.y, 2));
-
+            RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Distance to goal point: %.3f", distance);
             // check if the distance is smaller than the max reach
-            if (distance > MAX_REACH) {
+            if (distance > max_reach) {
                 RCLCPP_ERROR(rclcpp::get_logger("rclcpp"), "Goal point is not reachable! Distance to goal point: %.3f", distance);
                 return BT::NodeStatus::FAILURE;
             }
@@ -478,8 +388,6 @@ void registerArmControlNodes(BT::BehaviorTreeFactory& factory)
 {
     factory.registerNodeType<BTArmControlNode>("MoveArmToPosition");
     factory.registerNodeType<BTMoveArmToHomeNode>("MoveArmToHome");
-    factory.registerNodeType<BTGripperOpenNode>("GripperOpen");
-    factory.registerNodeType<BTGripperCloseNode>("GripperClose");
     factory.registerNodeType<BTCreatePointNode>("CreatePoint");
     factory.registerNodeType<ArmIsPositionReachable>("ArmIsPositionReachable");
 }
@@ -500,6 +408,8 @@ int main(int argc, char ** argv)
     BT::BehaviorTreeFactory factory;
 
     registerArmControlNodes(factory);
+    // factory.registerNodeType<BTGripperOpenNode>("GripperOpen");
+    // factory.registerNodeType<BTGripperCloseNode>("GripperClose");
     // register RosTopicSubNode
     auto subscribe_point_node = rclcpp::Node::make_shared("SubscribePoint");
     factory.registerNodeType<BTSubscribePointNode>("SubscribePoint", BT::RosNodeParams(subscribe_point_node));
@@ -510,6 +420,8 @@ int main(int argc, char ** argv)
     file.close();
 
     auto tree = factory.createTreeFromFile("/home/ros/TurtleBot/ros2_ws/src/behavior_trees/move_arm_tree.xml");
+
+    BT::StdCoutLogger cout_logger(tree);
 
     tree.tickWhileRunning();
 

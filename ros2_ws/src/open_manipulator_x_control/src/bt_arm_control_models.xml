@@ -1,7 +1,8 @@
 <root BTCPP_format="4">
     <TreeNodesModel>
         <Condition ID="ArmIsPositionReachable">
-            <input_port name="goal_point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to check if it is reachable</input_port>
+            <input_port name="goal_point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;" default="{product_position}">The goal point to check if it is reachable</input_port>
+            <input_port name="max_reach" type="double" default="0.350000">The max reach of the arm in meters</input_port>
         </Condition>
         <Action ID="CreatePoint">
             <output_port name="point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was created</output_port>

@@ -42,10 +42,20 @@ if(BUILD_PLUGIN)
     "behaviortree_ros2"
   )
 
+  add_library(gripper_control_plugin SHARED src/gripper_control.cpp )
+  target_compile_definitions(gripper_control_plugin PRIVATE  BT_PLUGIN_EXPORT )
+  target_compile_features(gripper_control_plugin PUBLIC c_std_99 cxx_std_17)  # Require C99 and C++17
+  ament_target_dependencies(
+    gripper_control_plugin 
+    "moveit_ros_planning_interface"
+    "behaviortree_cpp"
+  )
+
   # install plugin for other packages to load
   install(TARGETS
     open_manipulator_x_control_plugin
     bt_subscribe_point_node_plugin
+    gripper_control_plugin
     LIBRARY DESTINATION share/${PROJECT_NAME}/bt_plugins
     ARCHIVE DESTINATION share/${PROJECT_NAME}/bt_plugins
     RUNTIME DESTINATION share/${PROJECT_NAME}/bt_plugins
@@ -54,7 +64,7 @@ endif()
 
 # make non-plugin version
 if(BUILD_NON_PLUGIN)
-  add_executable(open_manipulator_x_control src/open_manipulator_x_control.cpp src/bt_subscribe_point_node.cpp)
+  add_executable(open_manipulator_x_control src/open_manipulator_x_control.cpp src/bt_subscribe_point_node.cpp src/gripper_control.cpp)
   target_include_directories(open_manipulator_x_control PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>)
