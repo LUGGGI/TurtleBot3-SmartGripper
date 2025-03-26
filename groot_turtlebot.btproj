@@ -15,6 +15,10 @@
             <input_port name="goal_point" default="{product_position}" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to check if it is reachable</input_port>
             <input_port name="max_reach" default="0.350000" type="double">The max reach of the arm in meters</input_port>
         </Condition>
+        <SubTree ID="BackUpAndTurn" editable="true">
+            <input_port name="distance" default="{distance}">The distance to back up in m</input_port>
+            <input_port name="turn_yaw" default="{turn_yaw}">The yaw to turn in degrees</input_port>
+        </SubTree>
         <Action ID="CreatePoint">
             <output_port name="point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was created</output_port>
             <input_port name="z" type="float">The z position of the point</input_port>
@@ -29,6 +33,12 @@
             <input_port name="product_color" default="{product_color}">The product color to search for</input_port>
             <output_port name="product_position" default="{product_position}">The position of the detected product</output_port>
         </SubTree>
+        <SubTree ID="GoToPoseAndTurn" editable="true">
+            <input_port name="x">The x position to move to</input_port>
+            <input_port name="y">The y position to move to</input_port>
+            <input_port name="orientation_1" default="0">The orientation to move to bevor turning</input_port>
+            <input_port name="orientation_2">The orientation to turn after move is completed</input_port>
+        </SubTree>
         <Action ID="GripperClose"/>
         <Action ID="GripperOpen"/>
         <Action ID="MoveArmToHome"/>
@@ -38,15 +48,17 @@
         <SubTree ID="MoveToPickPosition" editable="true">
             <input_port name="product_color" default="{product_color}">The product color to search for</input_port>
         </SubTree>
-        <Action ID="NavCmdBackUp">
-            <input_port name="distance" type="double">The distance to back up in m</input_port>
-            <input_port name="speed" type="double">The speed to back up at</input_port>
-            <input_port name="time_allowance" type="int">The time allowed to reach the goal in seconds</input_port>
+        <Action ID="NavCmdDriveBackward">
+            <input_port name="distance" type="double">distanceThe distance to drive in m</input_port>
+            <input_port name="speed" default="0.100000" type="double">The speed drive up at</input_port>
+            <input_port name="time_allowance" default="10" type="int">The time allowed to reach the goal in seconds</input_port>
+            <output_port name="final_distance" default="{final_distance}" type="double">The final distance, can be less than distance in case of FAILURE</output_port>
         </Action>
-        <Action ID="NavCmdDriveOnHeading">
-            <input_port name="distance" type="double">The distance to drive to in m</input_port>
-            <input_port name="speed" type="double">The speed to drive at</input_port>
-            <input_port name="time_allowance" type="int">The time allowed to reach the goal in seconds</input_port>
+        <Action ID="NavCmdDriveForward">
+            <input_port name="distance" type="double">distanceThe distance to drive in m</input_port>
+            <input_port name="speed" default="0.100000" type="double">The speed drive up at</input_port>
+            <input_port name="time_allowance" default="10" type="int">The time allowed to reach the goal in seconds</input_port>
+            <output_port name="final_distance" default="{final_distance}" type="double">The final distance, can be less than distance in case of FAILURE</output_port>
         </Action>
         <Action ID="NavCmdGetMoveToPoint">
             <input_port name="point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point to move to</input_port>
@@ -64,9 +76,10 @@
             <input_port name="y" type="double">The y position of the initial pose</input_port>
             <input_port name="orientation" type="double">The orientation of the initial pose in degrees</input_port>
         </Action>
-        <Action ID="NavCmdSpin">
-            <input_port name="target_yaw" type="double">The angular distance to spin in degrees</input_port>
-            <input_port name="time_allowance" type="int">The time allowed to reach the goal in seconds</input_port>
+        <Action ID="NavCmdTurn">
+            <input_port name="turn_yaw" default="{turn_yaw}" type="double">The angular distance to spin in degrees</input_port>
+            <input_port name="time_allowance" default="10" type="int">The time allowed to reach the goal in seconds</input_port>
+            <output_port name="final_yaw" default="{final_yaw}" type="double">The final yaw after spinning, can be less than target_yaq in case of FAILURE</output_port>
         </Action>
         <SubTree ID="PickProduct" editable="true">
             <input_port name="product_color" default="{product_color}">The product color to search for</input_port>

@@ -9,13 +9,6 @@
       <NavCmdGoToPose x="2.44"
                       y="-0.05"
                       orientation=""/>
-      <NavCmdDriveOnHeading distance="0.20"
-                            speed="0.10"
-                            time_allowance="20"/>
-      <NavCmdBackUp distance="0.20"
-                    speed="0.10"
-                    time_allowance="20"/>
-      <NavCmdSpin target_yaw=""/>
     </Sequence>
   </BehaviorTree>
 
@@ -39,9 +32,7 @@
   </BehaviorTree>
 
   <BehaviorTree ID="TestTree">
-    <NavCmdDriveOnHeading distance="0.5"
-                          speed="0.1"
-                          time_allowance="10"/>
+    <AlwaysSuccess/>
   </BehaviorTree>
 
   <BehaviorTree ID="TestTree2">
@@ -50,24 +41,6 @@
 
   <!-- Description of Node Models (used by Groot) -->
   <TreeNodesModel>
-    <Action ID="NavCmdBackUp">
-      <input_port name="distance"
-                  type="double">The distance to back up in m</input_port>
-      <input_port name="speed"
-                  type="double">The speed to back up at</input_port>
-      <input_port name="time_allowance"
-                  default="10"
-                  type="int">The time allowed to reach the goal in seconds</input_port>
-    </Action>
-    <Action ID="NavCmdDriveOnHeading">
-      <input_port name="distance"
-                  type="double">The distance to drive to in m</input_port>
-      <input_port name="speed"
-                  type="double">The speed to drive at</input_port>
-      <input_port name="time_allowance"
-                  default="10"
-                  type="int">The time allowed to reach the goal in seconds</input_port>
-    </Action>
     <Action ID="NavCmdGoToPose">
       <input_port name="x"
                   type="double">The x position of the initial pose</input_port>
@@ -83,13 +56,6 @@
                   type="double">The y position of the initial pose</input_port>
       <input_port name="orientation"
                   type="double">The orientation of the initial pose in degrees</input_port>
-    </Action>
-    <Action ID="NavCmdSpin">
-      <input_port name="target_yaw"
-                  type="double">The angular distance to spin in degrees</input_port>
-      <input_port name="time_allowance"
-                  default="10"
-                  type="int">The time allowed to reach the goal in seconds</input_port>
     </Action>
   </TreeNodesModel>
 
