@@ -23,6 +23,11 @@
             <input_port name="y" type="double">The y position of the initial pose</input_port>
             <input_port name="orientation" type="double">The orientation of the initial pose in degrees</input_port>
         </Action>
+        <Action ID="NavCmdSetInitPose">
+            <input_port name="x" type="double" default="0.150000">The x position of the initial pose</input_port>
+            <input_port name="y" type="double" default="0.000000">The y position of the initial pose</input_port>
+            <input_port name="orientation" type="double" default="0.000000">The orientation of the initial pose in degrees</input_port>
+        </Action>
         <Action ID="NavCmdSetInitPosition">
             <input_port name="x" type="double">The x position of the initial pose</input_port>
             <input_port name="y" type="double">The y position of the initial pose</input_port>
