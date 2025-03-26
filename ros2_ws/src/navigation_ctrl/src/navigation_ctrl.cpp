@@ -150,113 +150,89 @@ class NavCmdGoToPose : public NavCmdBaseClass<NavGoToPose>
 };
 
 
-class NavCmdDriveOnHeading : public NavCmdBaseClass<nav2_msgs::action::DriveOnHeading>
+template <typename T2>
+class NavCmdDrive : public NavCmdBaseClass<T2>
 {
   public:
-    NavCmdDriveOnHeading(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
-      : NavCmdBaseClass<nav2_msgs::action::DriveOnHeading>(name, config, params, "drive_on_heading")
+    NavCmdDrive(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params, const std::string& action_name)
+      : NavCmdBaseClass<T2>(name, config, params, action_name), action_name(action_name)
     {
     }
 
     static BT::PortsList providedPorts()
     {
       return {
+        BT::OutputPort<double>("final_distance", "{final_distance}", "The final distance, can be less than distance in case of FAILURE"),
         BT::InputPort<int>("time_allowance", 10, "The time allowed to reach the goal in seconds"),
-        BT::InputPort<double>("speed", "The speed to drive at"),
-        BT::InputPort<double>("distance", "The distance to drive to in m")
+        BT::InputPort<double>("speed", 0.1, "The speed drive up at"),
+        BT::InputPort<double>("distance", "distance" "The distance to drive in m")
       };
     }
 
-    bool setGoal(RosActionNode::Goal& goal) override
+    bool setGoal(typename BT::RosActionNode<T2>::Goal& goal)
     {
       // get the heading and speed values from the input ports
-      getInput("distance", goal.target.x);
-      getInput("speed", goal.speed);
-      getInput("time_allowance", goal.time_allowance.sec);
+      BT::TreeNode::getInput("distance", goal.target.x);
+      BT::TreeNode::getInput("speed", goal.speed);
+      BT::TreeNode::getInput("time_allowance", goal.time_allowance.sec);
 
-      RCLCPP_INFO(logger(), "Drive %.2f m on heading at %.2f m/s", goal.target.x, goal.speed);
+      RCLCPP_INFO(BT::RosActionNode<T2>::logger(), "%s %.2f m on heading at %.2f m/s", action_name.c_str(), goal.target.x, goal.speed);
 
       return true;
     }
 
-    BT::NodeStatus onResultReceived(const WrappedResult& wr) override
+    BT::NodeStatus onResultReceived(const typename BT::RosActionNode<T2>::WrappedResult& wr)
     {
+      BT::TreeNode::setOutput("final_distance", current_distance_);
       if (wr.code == rclcpp_action::ResultCode::CANCELED) {
-        RCLCPP_WARN(logger(), "Drive on heading canceled after %d s", wr.result->total_elapsed_time.sec);
+        RCLCPP_WARN(BT::RosActionNode<T2>::logger(), "%s canceled after %f m", action_name.c_str(), current_distance_);
         return BT::NodeStatus::FAILURE;
       }
       if (wr.code != rclcpp_action::ResultCode::SUCCEEDED) {
-        RCLCPP_ERROR(logger(), "Failed to drive on heading after %d s", wr.result->total_elapsed_time.sec);
+        RCLCPP_ERROR(BT::RosActionNode<T2>::logger(), "%s failed after %f m", action_name.c_str(), current_distance_);
         return BT::NodeStatus::FAILURE;
       }
-      RCLCPP_INFO(logger(), "Drive on heading successful after %d s", wr.result->total_elapsed_time.sec);
+      RCLCPP_INFO(BT::RosActionNode<T2>::logger(), "%s successful after %d s", action_name.c_str(), wr.result->total_elapsed_time.sec);
       return BT::NodeStatus::SUCCESS;
     }
     
-    BT::NodeStatus onFeedback(const std::shared_ptr<const Feedback> feedback) override
+    BT::NodeStatus onFeedback(const std::shared_ptr<const typename BT::RosActionNode<T2>::Feedback> feedback)
     {
-      RCLCPP_INFO(logger(), "Feedback: distance traveled: %f m", feedback->distance_traveled);
+      current_distance_ = feedback->distance_traveled;
+      RCLCPP_INFO(BT::RosActionNode<T2>::logger(), "%s: distance traveled: %f m", action_name.c_str(), current_distance_);
       return BT::NodeStatus::RUNNING;
+    }
+
+  private:
+    std::string action_name;
+    double current_distance_;
+};
+
+
+class NavCmdDriveForward : public NavCmdDrive<nav2_msgs::action::DriveOnHeading>
+{
+  public:
+    NavCmdDriveForward(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
+      : NavCmdDrive<nav2_msgs::action::DriveOnHeading>(name, config, params, "drive_on_heading")
+    {
+    }
+};  
+
+
+class NavCmdDriveBackward : public NavCmdDrive<nav2_msgs::action::BackUp>
+{
+  public:
+    NavCmdDriveBackward(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
+      : NavCmdDrive<nav2_msgs::action::BackUp>(name, config, params, "backup")
+    {
     }
 };
 
 
-class NavCmdBackUp : public NavCmdBaseClass<nav2_msgs::action::BackUp>
+class NavCmdTurn : public NavCmdBaseClass<nav2_msgs::action::Spin>
 {
   public:
-    NavCmdBackUp(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
-      : NavCmdBaseClass<nav2_msgs::action::BackUp>(name, config, params, "backup")
-    {
-    }
-
-    static BT::PortsList providedPorts()
-    {
-      return {
-        BT::InputPort<int>("time_allowance", 10, "The time allowed to reach the goal in seconds"),
-        BT::InputPort<double>("speed", "The speed to back up at"),
-        BT::InputPort<double>("distance", "The distance to back up in m")
-      };
-    }
-
-    bool setGoal(RosActionNode::Goal& goal) override
-    {
-      // get the heading and speed values from the input ports
-      getInput("distance", goal.target.x);
-      getInput("speed", goal.speed);
-      getInput("time_allowance", goal.time_allowance.sec);
-
-      RCLCPP_INFO(logger(), "Back up %.2f m on heading at %.2f m/s", goal.target.x, goal.speed);
-
-      return true;
-    }
-
-    BT::NodeStatus onResultReceived(const WrappedResult& wr) override
-    {
-      if (wr.code == rclcpp_action::ResultCode::CANCELED) {
-        RCLCPP_WARN(logger(), "Back up canceled after %d s", wr.result->total_elapsed_time.sec);
-        return BT::NodeStatus::FAILURE;
-      }
-      if (wr.code != rclcpp_action::ResultCode::SUCCEEDED) {
-        RCLCPP_ERROR(logger(), "Failed to back up after %d s", wr.result->total_elapsed_time
-.sec);
-        return BT::NodeStatus::FAILURE;
-      }
-      RCLCPP_INFO(logger(), "Back up successful after %d s", wr.result->total_elapsed_time.sec);
-      return BT::NodeStatus::SUCCESS;
-    }
-    
-    BT::NodeStatus onFeedback(const std::shared_ptr<const Feedback> feedback) override
-    {
-      RCLCPP_INFO(logger(), "Feedback: distance traveled: %f m", feedback->distance_traveled);
-      return BT::NodeStatus::RUNNING;
-    }
-};
-
-
-class NavCmdSpin : public NavCmdBaseClass<nav2_msgs::action::Spin>
-{
-  public:
-    NavCmdSpin(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
+    NavCmdTurn(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
       : NavCmdBaseClass<nav2_msgs::action::Spin>(name, config, params, "spin")
     {
     }
@@ -264,16 +240,18 @@ class NavCmdSpin : public NavCmdBaseClass<nav2_msgs::action::Spin>
     static BT::PortsList providedPorts()
     {
       return {
+        BT::OutputPort<double>("final_yaw", "{final_yaw}", "The final yaw after spinning, can be less than target_yaq in case of FAILURE"),
         BT::InputPort<int>("time_allowance", 10, "The time allowed to reach the goal in seconds"),
-        BT::InputPort<double>("target_yaw", "The angular distance to spin in degrees")
+        BT::InputPort<double>("turn_yaw", "{turn_yaw}", "The angular distance to spin in degrees")
       };
     }
 
     bool setGoal(RosActionNode::Goal& goal) override
     {
       // get the target yaw and time allowance values from the input ports
-      getInput("target_yaw", goal.target_yaw);
+      getInput("turn_yaw", goal.target_yaw);
       getInput("time_allowance", goal.time_allowance.sec);
+      current_yaw_ = 0;
 
       RCLCPP_INFO(logger(), "Spin %.2f degrees", goal.target_yaw);
       goal.target_yaw *= M_PI / 180;  // convert to radians
@@ -283,12 +261,13 @@ class NavCmdSpin : public NavCmdBaseClass<nav2_msgs::action::Spin>
 
     BT::NodeStatus onResultReceived(const WrappedResult& wr) override
     {
+      setOutput("final_yaw", current_yaw_);
       if (wr.code == rclcpp_action::ResultCode::CANCELED) {
-        RCLCPP_WARN(logger(), "Spin canceled after %d s", wr.result->total_elapsed_time.sec);
+        RCLCPP_WARN(logger(), "Spin canceled after %f s", current_yaw_);
         return BT::NodeStatus::FAILURE;
       }
       if (wr.code != rclcpp_action::ResultCode::SUCCEEDED) {
-        RCLCPP_ERROR(logger(), "Failed to spin after %d s", wr.result->total_elapsed_time.sec);
+        RCLCPP_ERROR(logger(), "Failed to spin after %f degree", current_yaw_);
         return BT::NodeStatus::FAILURE;
       }
       RCLCPP_INFO(logger(), "Spin successful after %d s", wr.result->total_elapsed_time.sec);
@@ -297,9 +276,13 @@ class NavCmdSpin : public NavCmdBaseClass<nav2_msgs::action::Spin>
 
     BT::NodeStatus onFeedback(const std::shared_ptr<const Feedback> feedback) override
     {
-      RCLCPP_INFO(logger(), "Feedback: yaw rotated: %f degrees", feedback->angular_distance_traveled * 180 / M_PI);
+      current_yaw_ = feedback->angular_distance_traveled * 180 / M_PI;
+      RCLCPP_INFO(logger(), "Feedback: yaw rotated: %f degrees", current_yaw_);
       return BT::NodeStatus::RUNNING;
     }
+
+  private:
+    double current_yaw_;
 };
 
 
@@ -359,9 +342,9 @@ void registerNavigationCtrlNodes(BT::BehaviorTreeFactory& factory, const BT::Ros
 {
   factory.registerNodeType<NavCmdSetInitPosition>("NavCmdSetInitPosition", params);
   factory.registerNodeType<NavCmdGoToPose>("NavCmdGoToPose", params);
-  factory.registerNodeType<NavCmdDriveOnHeading>("NavCmdDriveOnHeading", params);
-  factory.registerNodeType<NavCmdBackUp>("NavCmdBackUp", params);
-  factory.registerNodeType<NavCmdSpin>("NavCmdSpin", params);
+  factory.registerNodeType<NavCmdDriveForward>("NavCmdDriveForward", params);
+  factory.registerNodeType<NavCmdDriveBackward>("NavCmdDriveBackward", params);
+  factory.registerNodeType<NavCmdTurn>("NavCmdTurn", params);
   factory.registerNodeType<NavCmdGetMoveToPoint>("NavCmdGetMoveToPoint", params);
 }
 
