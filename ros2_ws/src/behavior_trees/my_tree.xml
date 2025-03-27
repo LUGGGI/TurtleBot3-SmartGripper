@@ -34,21 +34,21 @@
                 <Fallback>
                   <NavCmdTurn turn_yaw="{turn_yaw}"
                               time_allowance="10"
-                              final_yaw="{final_yaw}"/>
+                              final_yaw="{final_yaw}"
+                              _onFailure="turn_yaw -= final_yaw"/>
                   <NavCmdDriveBackward distance="0.2"
                                        speed="0.100000"
                                        time_allowance="10"
                                        final_distance="{final_distance}"/>
-                  <NavCmdTurn turn_yaw="{turn_yaw}"
-                              time_allowance="10"
-                              final_yaw="{final_yaw}"/>
-                  <NavCmdDriveForward distance="0.2"
-                                      speed="0.100000"
-                                      time_allowance="10"
-                                      final_distance="{final_distance}"/>
-                  <NavCmdTurn turn_yaw="{turn_yaw}"
-                              time_allowance="10"
-                              final_yaw="{final_yaw}"/>
+                  <Sequence>
+                    <NavCmdDriveForward distance="0.2"
+                                        speed="0.100000"
+                                        time_allowance="10"
+                                        final_distance="{final_distance}"/>
+                    <NavCmdTurn turn_yaw="{turn_yaw}"
+                                time_allowance="10"
+                                final_yaw="{final_yaw}"/>
+                  </Sequence>
                 </Fallback>
               </Sequence>
             </ForceFailure>
@@ -236,7 +236,11 @@
     <Sequence name="root_squence">
       <SubTree ID="InitRobot"/>
       <Sequence name="fulfill_order">
-        <Script code="product_color:=&apos;BLUE&apos;"/>
+        <Sequence>
+          <Script code="product_color:=&apos;BLUE&apos;"/>
+          <Script code="pickup_pos:=&apos;0.70;-0.09;0&apos;"/>
+          <Script code="pickup_yaw:=-90"/>
+        </Sequence>
         <Sequence name="get_product">
           <RetryUntilSuccessful num_attempts="2">
             <Sequence>
@@ -253,19 +257,21 @@
           </RetryUntilSuccessful>
           <SubTree ID="PickProduct"
                    product_color="{product_color}"/>
+          <ForceSuccess>
+            <SubTree ID="BackUpAndTurn"
+                     distance="0.2"
+                     turn_yaw="90"/>
+          </ForceSuccess>
         </Sequence>
         <Sequence name="place_product">
           <Sequence>
             <ForceSuccess>
-              <SubTree ID="BackUpAndTurn"
-                       distance="0.2"
-                       turn_yaw="90"/>
+              <SubTree ID="GoToPoseAndTurn"
+                       x="1.1"
+                       y="-2.25"
+                       orientation_1="-180"
+                       orientation_2="90"/>
             </ForceSuccess>
-            <SubTree ID="GoToPoseAndTurn"
-                     x="1.1"
-                     y="-2.25"
-                     orientation_1="-180"
-                     orientation_2="90"/>
             <SubTree ID="GoToArmReachPosition"
                      product_color="BLUE"/>
           </Sequence>
@@ -329,9 +335,7 @@
 
   <BehaviorTree ID="TestTree">
     <Sequence>
-      <SubTree ID="PickProduct"
-               product_color="RED"/>
-      <SubTree ID="PlaceProduct"/>
+      <Script code="message := 12"/>
     </Sequence>
   </BehaviorTree>
 

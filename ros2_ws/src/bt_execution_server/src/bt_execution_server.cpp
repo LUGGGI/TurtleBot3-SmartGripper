@@ -115,7 +115,10 @@ int main(int argc, char ** argv)
       "GetDetectionBoxes", 10),
     RosBTNode(
       ws_root_dir + "install/navigation_ctrl/share/navigation_ctrl/bt_plugins/libnavigation_ctrl_plugin.so",
-      "NavigationCtrl", 10)
+      "NavigationCtrl", 10),
+    RosBTNode(
+      ws_root_dir + "install/logger_bt/share/logger_bt/bt_plugins/liblogger_bt_plugin.so",
+      "LoggerBt")
   };
 
   for (auto& ros_bt_node : ros_bt_nodes)
