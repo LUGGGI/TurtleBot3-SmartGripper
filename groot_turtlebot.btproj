@@ -33,6 +33,9 @@
             <input_port name="product_color" default="{product_color}">The product color to search for</input_port>
             <output_port name="product_position" default="{product_position}">The position of the detected product</output_port>
         </SubTree>
+        <SubTree ID="GoToArmReachPosition" editable="true">
+            <input_port name="product_color" default="{product_color}">The product color to search for</input_port>
+        </SubTree>
         <SubTree ID="GoToPoseAndTurn" editable="true">
             <input_port name="x">The x position to move to</input_port>
             <input_port name="y">The y position to move to</input_port>
@@ -45,9 +48,6 @@
         <Action ID="MoveArmToPosition">
             <input_port name="goal_point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to move the arm to</input_port>
         </Action>
-        <SubTree ID="MoveToPickPosition" editable="true">
-            <input_port name="product_color" default="{product_color}">The product color to search for</input_port>
-        </SubTree>
         <Action ID="NavCmdDriveBackward">
             <input_port name="distance" type="double">distanceThe distance to drive in m</input_port>
             <input_port name="speed" default="0.100000" type="double">The speed drive up at</input_port>

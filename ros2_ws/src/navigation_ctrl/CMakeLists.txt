@@ -15,6 +15,7 @@ set(dependencies
   rclcpp
   geometry_msgs
   nav2_msgs
+  lifecycle_msgs
   builtin_interfaces
   tf2
   tf2_geometry_msgs

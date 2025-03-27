@@ -8,7 +8,7 @@
 #include <geometry_msgs/msg/pose_stamped.hpp>
 #include <geometry_msgs/msg/point.hpp>
 #include <geometry_msgs/msg/pose_with_covariance_stamped.hpp>
-#include <nav2_msgs/srv/set_initial_pose.hpp>
+#include <lifecycle_msgs/srv/get_state.hpp>
 #include <nav2_msgs/action/navigate_to_pose.hpp>
 #include <nav2_msgs/action/drive_on_heading.hpp>
 #include <nav2_msgs/action/spin.hpp>
@@ -22,6 +22,7 @@
 
 #include "behaviortree_ros2/bt_action_node.hpp"
 #include "behaviortree_ros2/bt_service_node.hpp"
+#include "behaviortree_ros2/bt_topic_pub_node.hpp"
 #include "behaviortree_ros2/plugins.hpp"
 
 #include "behaviortree_cpp/behavior_tree.h"
@@ -47,66 +48,14 @@ class NavCmdBaseClass: public BT::RosActionNode<T>
 };
 
 
-class NavCmdSetInitPosition : public NavCmdBaseClass<NavSetInitPose>
-{
-  public:
-    NavCmdSetInitPosition(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
-      : NavCmdBaseClass<NavSetInitPose>(name, config, params, "nav_set_init_pose")
-    {
-    }
-
-    static BT::PortsList providedPorts()
-    {
-      return{
-        BT::InputPort<double>("orientation", "The orientation of the initial pose in degrees"),
-        BT::InputPort<double>("y", "The y position of the initial pose"),
-        BT::InputPort<double>("x", "The x position of the initial pose")
-      };
-    }
-
-    bool setGoal(RosActionNode::Goal& goal) override
-    {
-      double orientation;
-      getInput("x", goal.pose.position.x);
-      getInput("y", goal.pose.position.y);
-      getInput("orientation", orientation);
-
-      // get the quaternion from orientation
-      tf2::Quaternion quaternion;
-      quaternion.setRPY(0, 0, orientation * M_PI / 180);
-      goal.pose.orientation = tf2::toMsg(quaternion);
-      
-      RCLCPP_INFO(logger(), "Setting initial position: %.2f, %.2f, %.2f; q: (%.2f, %.2f, %.2f, %.2f)", goal.pose.position.x, goal.pose.position.y, orientation, goal.pose.orientation.x, goal.pose.orientation.y, goal.pose.orientation.z, goal.pose.orientation.w);
-
-      return true;
-    }
-
-    BT::NodeStatus onResultReceived(const WrappedResult& wr) override
-    {
-      if (wr.code != rclcpp_action::ResultCode::SUCCEEDED) {
-        RCLCPP_ERROR(logger(), "Failed to set initial position: %s", wr.result->result_msg.c_str());
-        return BT::NodeStatus::FAILURE;
-      }
-      RCLCPP_INFO(logger(), "Initial position set: %s", wr.result->result_msg.c_str());
-      return BT::NodeStatus::SUCCESS;
-    }
-
-    BT::NodeStatus onFeedback(const std::shared_ptr<const Feedback> feedback) override
-    {
-      RCLCPP_INFO(logger(), "Feedback: %s", feedback->feedback_msg.c_str());
-      return BT::NodeStatus::RUNNING;
-    }
-};
-
-
-class NavCmdSetInitPose : public BT::RosServiceNode<nav2_msgs::srv::SetInitialPose>
+class NavCmdSetInitPose : public BT::RosTopicPubNode<geometry_msgs::msg::PoseWithCovarianceStamped>
 {
   public:
     NavCmdSetInitPose(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
-      : BT::RosServiceNode<nav2_msgs::srv::SetInitialPose>(name, config, [&params] {
+      : BT::RosTopicPubNode<geometry_msgs::msg::PoseWithCovarianceStamped>(name, config, [&params] {
         BT::RosNodeParams updated_params = params;
         // using lambda expression to set the action server name
-        updated_params.default_port_value = "initialpose ";
+        updated_params.default_port_value = "initialpose";
         return updated_params; 
       }())
     {
@@ -121,29 +70,100 @@ class NavCmdSetInitPose : public BT::RosServiceNode<nav2_msgs::srv::SetInitialPo
       };
     }
 
-    bool setRequest(Request::SharedPtr& request) override
+    bool setMessage(geometry_msgs::msg::PoseWithCovarianceStamped& msg) override
     {
+      msg.header.stamp = node_->now();
+      msg.header.frame_id = "map";
+            
       double orientation;
-      getInput("x", request->pose.pose.pose.position.x);
-      getInput("y", request->pose.pose.pose.position.y);
+      getInput("x", msg.pose.pose.position.x);
+      getInput("y", msg.pose.pose.position.y);
       getInput("orientation", orientation);
 
       // get the quaternion from orientation
       tf2::Quaternion quaternion;
       quaternion.setRPY(0, 0, orientation * M_PI / 180);
-      request->pose.pose.pose.orientation = tf2::toMsg(quaternion);
+      msg.pose.pose.orientation = tf2::toMsg(quaternion);
 
-      RCLCPP_INFO(logger(), "Set initial pose: %.2f, %.2f, %.2f; q: (%.2f, %.2f, %.2f, %.2f)", request->pose.pose.pose.position.x, request->pose.pose.pose.position.y, orientation, request->pose.pose.pose.orientation.x, request->pose.pose.pose.orientation.y, request->pose.pose.pose.orientation.z, request->pose.pose.pose.orientation.w);
+      RCLCPP_INFO(node_->get_logger(), "Setting initial pose: %.2f, %.2f, %.2f; q: (%.2f, %.2f, %.2f, %.2f)", msg.pose.pose.position.x, msg.pose.pose.position.y, orientation, msg.pose.pose.orientation.x, msg.pose.pose.orientation.y, msg.pose.pose.orientation.z, msg.pose.pose.orientation.w);
 
       return true;
     }
+};
 
-    BT::NodeStatus onResponseReceived(const Response::SharedPtr& response) override
+
+class NavCmdWaitUntilNav2Active : public BT::StatefulActionNode
+{
+  public:
+    NavCmdWaitUntilNav2Active(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
+      : BT::StatefulActionNode(name, config), node_(params.nh)
     {
-      response->structure_needs_at_least_one_member;  // suppress warning
-      RCLCPP_INFO(logger(), "Initial pose set.");
-      return BT::NodeStatus::SUCCESS;
+      client_ = node_->create_client<lifecycle_msgs::srv::GetState>("/bt_navigator/get_state");
     }
+
+    static BT::PortsList providedPorts()
+    {
+      return{
+        BT::InputPort<int>("timeout", 10, "The time to wait for the navigation2 to become active in seconds")
+      };
+    }
+
+    BT::NodeStatus onStart() override
+    {
+      getInput("timeout", timeout_);
+      RCLCPP_INFO(node_->get_logger(), "Waiting for navigation2 to become active (max %d s)", timeout_);
+      start_time_ = node_->now();
+      return BT::NodeStatus::RUNNING;
+    }
+
+    BT::NodeStatus onRunning() override
+    {
+      // check if max time has passed
+      if (node_->now() - start_time_ > rclcpp::Duration::from_seconds(timeout_)) {
+        RCLCPP_ERROR(node_->get_logger(), "Navigation2 did not become active within %d s", timeout_);
+        return BT::NodeStatus::FAILURE;
+      }
+
+      // creating request (is empty)
+      auto request = std::make_shared<lifecycle_msgs::srv::GetState::Request>();
+
+      while (!client_->wait_for_service(std::chrono::seconds(1))) {
+        if (!rclcpp::ok()) {
+          RCLCPP_ERROR(node_->get_logger(), "Interrupted while waiting for the service. Exiting.");
+          return BT::NodeStatus::FAILURE;
+        }
+        RCLCPP_INFO(node_->get_logger(), "service not available, waiting again...");
+      }
+
+      // send request
+      auto state = client_->async_send_request(request);
+      // wait for response
+      auto future_return_code = rclcpp::spin_until_future_complete(node_, state);
+      if (future_return_code != rclcpp::FutureReturnCode::SUCCESS) {
+        RCLCPP_ERROR(node_->get_logger(), "Failed to call service /bt_navigator/get_state");
+        client_->remove_pending_request(state);
+        return BT::NodeStatus::FAILURE;
+      }
+      if (state.get()->current_state.id == lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE) {
+        RCLCPP_INFO(node_->get_logger(), "Navigation2 is active");
+        return BT::NodeStatus::SUCCESS;
+      }
+
+      // wait for next tick
+      return BT::NodeStatus::RUNNING;
+    }
+
+    void onHalted() override
+    {
+      RCLCPP_INFO(node_->get_logger(), "WaitUntilNav2Active Halted!");
+    }
+
+  private:
+    rclcpp::Node::SharedPtr node_;
+    rclcpp::Client<lifecycle_msgs::srv::GetState>::SharedPtr client_;
+
+    unsigned int timeout_;
+    rclcpp::Time start_time_;
 };
 
 
@@ -158,25 +178,39 @@ class NavCmdGoToPose : public NavCmdBaseClass<nav2_msgs::action::NavigateToPose>
     static BT::PortsList providedPorts()
     {
       return{
-        BT::InputPort<double>("orientation", "The orientation of the initial pose in degrees"),
-        BT::InputPort<double>("y", "The y position of the initial pose"),
-        BT::InputPort<double>("x", "The x position of the initial pose")
+        BT::InputPort<std::string>("pose", "{pose}", "The x, y, and yaw of the goal pose, separated by semicolons")
       };
     }
 
     bool setGoal(RosActionNode::Goal& goal) override
     {
-      double orientation;
-      getInput("x", goal.pose.pose.position.x);
-      getInput("y", goal.pose.pose.position.y);
-      getInput("orientation", orientation);
+      goal.pose.header.frame_id = "map";
+      if (auto node = this->node_.lock()) {
+        goal.pose.header.stamp = node->now();
+        last_feedback_print_time_ = node->now();
+      } else {
+        throw BT::RuntimeError("Failed to lock node_ weak pointer");
+      }
+
+      auto expected = getInput<std::string>("pose");
+      if (!expected) {
+        throw BT::RuntimeError("Missing required input [pose]: ", expected.error());
+      }
+
+      auto parts = BT::splitString(expected.value(), ';');
+      if (parts.size() != 3) {
+        throw BT::RuntimeError("Invalid input [pose]: ", expected.error());
+      }
+      goal.pose.pose.position.x = BT::convertFromString<double>(parts[0]);
+      goal.pose.pose.position.y = BT::convertFromString<double>(parts[1]);
+      double yaw = BT::convertFromString<double>(parts[2]);
 
       // get the quaternion from orientation
       tf2::Quaternion quaternion;
-      quaternion.setRPY(0, 0, orientation * M_PI / 180);
+      quaternion.setRPY(0, 0, yaw * M_PI / 180);
       goal.pose.pose.orientation = tf2::toMsg(quaternion);
       
-      RCLCPP_INFO(logger(), "Go to pose %.2f, %.2f, %.2f; q: (%.2f, %.2f, %.2f, %.2f)", goal.pose.pose.position.x, goal.pose.pose.position.y, orientation, goal.pose.pose.orientation.x, goal.pose.pose.orientation.y, goal.pose.pose.orientation.z, goal.pose.pose.orientation.w);
+      RCLCPP_INFO(logger(), "Go to pose %.2f, %.2f, %.2f; q: (%.2f, %.2f, %.2f, %.2f)", goal.pose.pose.position.x, goal.pose.pose.position.y, yaw, goal.pose.pose.orientation.x, goal.pose.pose.orientation.y, goal.pose.pose.orientation.z, goal.pose.pose.orientation.w);
 
       return true;
     }
@@ -197,12 +231,21 @@ class NavCmdGoToPose : public NavCmdBaseClass<nav2_msgs::action::NavigateToPose>
     
     BT::NodeStatus onFeedback(const std::shared_ptr<const Feedback> feedback) override
     {
-      RCLCPP_INFO(logger(), "GoToPose feedback: remaining distance: %f, number of reattempts: %d", feedback->distance_remaining, feedback->number_of_recoveries);
+      current_pose_ = feedback->current_pose;
+      if (auto node = this->node_.lock()) {
+        if (node->now() - last_feedback_print_time_ > rclcpp::Duration::from_seconds(1)) {
+          last_feedback_print_time_ = node->now();
+          RCLCPP_INFO(logger(), "GoToPose feedback: remaining distance: %f, number of reattempts: %d", feedback->distance_remaining, feedback->number_of_recoveries);
+        }
+      } else {
+        throw BT::RuntimeError("Failed to lock node_ weak pointer");
+      }
       return BT::NodeStatus::RUNNING;
     }
 
   private:
     geometry_msgs::msg::PoseStamped current_pose_;
+    rclcpp::Time last_feedback_print_time_;
 
     std::string print_pose(const geometry_msgs::msg::PoseStamped& pose)
     {
@@ -400,10 +443,10 @@ class NavCmdGetMoveToPoint : public BT::SyncActionNode
 
 
 /// @brief Register custom nodes with the BehaviorTreeFactory
-void registerNavigationCtrlNodes(BT::BehaviorTreeFactory& factory, const BT::RosNodeParams& params)
+void registerArmControlNodes(BT::BehaviorTreeFactory& factory, const BT::RosNodeParams& params)
 {
-  factory.registerNodeType<NavCmdSetInitPosition>("NavCmdSetInitPosition", params);
   factory.registerNodeType<NavCmdSetInitPose>("NavCmdSetInitPose", params);
+  factory.registerNodeType<NavCmdWaitUntilNav2Active>("NavCmdWaitUntilNav2Active", params);
   factory.registerNodeType<NavCmdGoToPose>("NavCmdGoToPose", params);
   factory.registerNodeType<NavCmdDriveForward>("NavCmdDriveForward", params);
   factory.registerNodeType<NavCmdDriveBackward>("NavCmdDriveBackward", params);
@@ -414,7 +457,7 @@ void registerNavigationCtrlNodes(BT::BehaviorTreeFactory& factory, const BT::Ros
 // create plugins that can be loaded at run-time
 BT_REGISTER_ROS_NODES(factory, params)
 {
-  registerNavigationCtrlNodes(factory, params);
+  registerArmControlNodes(factory, params);
 }
 
 
@@ -428,7 +471,7 @@ int main(int argc, char ** argv)
   BT::RosNodeParams params(navigation_ctrl_node);
   // params.server_timeout = std::chrono::seconds(60);
   params.wait_for_server_timeout = std::chrono::seconds(10);
-  registerNavigationCtrlNodes(factory, params);
+  registerArmControlNodes(factory, params);
 
   // create TreeNode model for Groot and save to file
   std::ofstream file("/home/ros/TurtleBot/ros2_ws/src/navigation_ctrl/src/bt_navigation_ctrl_models.xml");
