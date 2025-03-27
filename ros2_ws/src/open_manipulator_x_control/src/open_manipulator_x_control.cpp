@@ -43,8 +43,10 @@ ros2 topic pub --once /arm_control/goal_pose geometry_msgs/msg/Pose "{orientatio
 #include "behaviortree_cpp/xml_parsing.h"
 #include "behaviortree_cpp/loggers/bt_cout_logger.h"
 
+#include "behaviortree_ros2/plugins.hpp"
+
 #include "../include/open_manipulator_x_control/bt_subscribe_point_node.hpp"
-// #include "../include/open_manipulator_x_control/gripper_control.hpp"
+#include "../include/open_manipulator_x_control/gripper_control.hpp"
 
 // offset between position of connection of arm to robot and origin of coordinate system
 #define ORIGIN_OFFSET_X 0.08
@@ -79,11 +81,8 @@ namespace BT
 class ArmControl
 {
     public:
-        ArmControl()
+        ArmControl(const std::shared_ptr<rclcpp::Node>& node): node_(node)
         {
-            // create ROS node
-            node_ = std::make_shared<rclcpp::Node>("ArmControl", rclcpp::NodeOptions().automatically_declare_parameters_from_overrides(true));
-
             RCLCPP_INFO(node_->get_logger(), "Arm Control Node Started!");
 
             // fixes problems with getting pose from the robot
@@ -220,14 +219,14 @@ class ArmControl
 class BTArmControlNode : public BT::ThreadedAction
 {
     public:
-        BTArmControlNode(const std::string& name, const BT::NodeConfiguration& config)
-            : BT::ThreadedAction(name, config)
+        BTArmControlNode(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
+            : BT::ThreadedAction(name, config), node_(params.nh)
         {
-            RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "BT Arm Control Node Started!");
+            RCLCPP_INFO(node_->get_logger(), "BT Arm Control Node Started!");
         }
         ~BTArmControlNode()
         {
-            RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "BT Arm Control Node Stopped!");
+            RCLCPP_INFO(node_->get_logger(), "BT Arm Control Node Stopped!");
         }
 
         static BT::PortsList providedPorts()
@@ -246,7 +245,7 @@ class BTArmControlNode : public BT::ThreadedAction
 
             // if node is not spinning, start spinning
             if (arm_control == nullptr) {
-                arm_control = std::make_shared<ArmControl>();
+                arm_control = std::make_shared<ArmControl>(node_);
             }
             
             // move the arm to the goal point
@@ -259,6 +258,7 @@ class BTArmControlNode : public BT::ThreadedAction
         }
     
     private:
+        rclcpp::Node::SharedPtr node_;
         std::shared_ptr<ArmControl> arm_control;
 };
 
@@ -266,8 +266,8 @@ class BTArmControlNode : public BT::ThreadedAction
 class BTMoveArmToHomeNode : public BT::ThreadedAction
 {
     public:
-        BTMoveArmToHomeNode(const std::string& name)
-            : BT::ThreadedAction(name, {})
+        BTMoveArmToHomeNode(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
+            : BT::ThreadedAction(name, config), node_(params.nh)
         {
             RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Move Arm To Home Node Started!");
         }
@@ -276,11 +276,16 @@ class BTMoveArmToHomeNode : public BT::ThreadedAction
             RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Move Arm To Home Node Stopped!");
         }
 
+        static BT::PortsList providedPorts()
+        {
+            return {};
+        }
+
         BT::NodeStatus tick() override
         {
             // if node is not spinning, start spinning
             if (arm_control == nullptr) {
-                arm_control = std::make_shared<ArmControl>();
+                arm_control = std::make_shared<ArmControl>(node_);
             }
             
             // move the arm to the home position
@@ -292,6 +297,7 @@ class BTMoveArmToHomeNode : public BT::ThreadedAction
         }
     
     private:
+        rclcpp::Node::SharedPtr node_;
         std::shared_ptr<ArmControl> arm_control;
 };
 
@@ -384,20 +390,22 @@ class ArmIsPositionReachable : public BT::ConditionNode
 };
 
 /// @brief register nodes
-void registerArmControlNodes(BT::BehaviorTreeFactory& factory)
+void registerArmControlNodes(BT::BehaviorTreeFactory& factory, const BT::RosNodeParams& params)
 {
-    factory.registerNodeType<BTArmControlNode>("MoveArmToPosition");
-    factory.registerNodeType<BTMoveArmToHomeNode>("MoveArmToHome");
+    factory.registerNodeType<BTArmControlNode>("MoveArmToPosition", params);
+    factory.registerNodeType<BTMoveArmToHomeNode>("MoveArmToHome", params);
     factory.registerNodeType<BTCreatePointNode>("CreatePoint");
     factory.registerNodeType<ArmIsPositionReachable>("ArmIsPositionReachable");
+    factory.registerNodeType<BTSubscribePointNode>("SubscribePoint", params);
+    factory.registerNodeType<BTGripperOpenNode>("GripperOpen", params);
+    factory.registerNodeType<BTGripperCloseNode>("GripperClose", params);
 }
 
 // create plugin that can be loaded at run-time
-BT_REGISTER_NODES(factory)
+BT_REGISTER_ROS_NODES(factory, params)
 {
-    registerArmControlNodes(factory);
+    registerArmControlNodes(factory, params);
 }
-
 
 int main(int argc, char ** argv) 
 {
@@ -407,13 +415,11 @@ int main(int argc, char ** argv)
 
     BT::BehaviorTreeFactory factory;
 
-    registerArmControlNodes(factory);
-    // factory.registerNodeType<BTGripperOpenNode>("GripperOpen");
-    // factory.registerNodeType<BTGripperCloseNode>("GripperClose");
-    // register RosTopicSubNode
-    auto subscribe_point_node = rclcpp::Node::make_shared("SubscribePoint");
-    factory.registerNodeType<BTSubscribePointNode>("SubscribePoint", BT::RosNodeParams(subscribe_point_node));
+    auto arm_control_node = rclcpp::Node::make_shared("ArmControl");
+    BT::RosNodeParams params(arm_control_node);
 
+    registerArmControlNodes(factory, params);
+    
     // create TreeNode model for Groot and save to file
     std::ofstream file("/home/ros/TurtleBot/ros2_ws/src/open_manipulator_x_control/src/bt_arm_control_models.xml");
     file << BT::writeTreeNodesModelXML(factory);

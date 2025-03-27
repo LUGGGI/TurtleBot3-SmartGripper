@@ -1,16 +1,10 @@
 #include <memory>
 
-#include <rclcpp/rclcpp.hpp>
-
 #include "../include/open_manipulator_x_control/gripper_control.hpp"
-#include "behaviortree_cpp/bt_factory.h"
 
 
-GripperControl::GripperControl()
+GripperControl::GripperControl(const std::shared_ptr<rclcpp::Node>& node): node_(node)
 {
-    // create ROS node
-    node_ = std::make_shared<rclcpp::Node>("GripperControl", rclcpp::NodeOptions().automatically_declare_parameters_from_overrides(true));
-
     RCLCPP_INFO(node_->get_logger(), "Gripper Control Node Started!");
 
     move_group_interface = std::make_shared<moveit::planning_interface::MoveGroupInterface>(node_, "gripper");
@@ -59,17 +53,17 @@ bool GripperControl::set_gripper_to(const std::string& target)
 }
 
 
-BTGripperOpenNode::BTGripperOpenNode(const std::string& name)
-    : BT::ThreadedAction(name, {})
+BTGripperOpenNode::BTGripperOpenNode(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
+: BT::ThreadedAction(name, config), node_(params.nh)
 {
-    RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Gripper Open Node Started!");
+    RCLCPP_INFO(node_->get_logger(), "Gripper Open Node Started!");
 }
 
 BT::NodeStatus BTGripperOpenNode::tick()
 {
     // if node is not spinning, start spinning
     if (gripper_control == nullptr) {
-        gripper_control = std::make_shared<GripperControl>();
+        gripper_control = std::make_shared<GripperControl>(node_);
     }
     
     // open the gripper
@@ -81,17 +75,17 @@ BT::NodeStatus BTGripperOpenNode::tick()
 }
 
 
-BTGripperCloseNode::BTGripperCloseNode(const std::string& name)
-    : BT::ThreadedAction(name, {})
+BTGripperCloseNode::BTGripperCloseNode(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
+: BT::ThreadedAction(name, config), node_(params.nh)
 {
-    RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Gripper Close Node Started!");
+    RCLCPP_INFO(node_->get_logger(), "Gripper Close Node Started!");
 }
 
 BT::NodeStatus BTGripperCloseNode::tick()
 {
     // if node is not spinning, start spinning
     if (gripper_control == nullptr) {
-        gripper_control = std::make_shared<GripperControl>();
+        gripper_control = std::make_shared<GripperControl>(node_);
     }
     
     // close the gripper
@@ -104,8 +98,8 @@ BT::NodeStatus BTGripperCloseNode::tick()
 
 
 // create plugin that can be loaded at run-time
-BT_REGISTER_NODES(factory)
+BT_REGISTER_ROS_NODES(factory, params)
 {
-    factory.registerNodeType<BTGripperOpenNode>("GripperOpen");
-    factory.registerNodeType<BTGripperCloseNode>("GripperClose");
+    factory.registerNodeType<BTGripperOpenNode>("GripperOpen", params);
+    factory.registerNodeType<BTGripperCloseNode>("GripperClose", params);
 }

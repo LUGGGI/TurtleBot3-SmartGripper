@@ -14,6 +14,8 @@
 #include "behaviortree_cpp/bt_factory.h"
 #include "behaviortree_cpp/xml_parsing.h"
 
+#include "behaviortree_ros2/plugins.hpp"
+
 #include "../include/sensor_fusion/bt_get_detection_boxes_srv_client.hpp"
 
 #define PRODUCT_COLORS {"RED", "BLUE", "WHITE", "COLOR_UNKNOWN"}
@@ -41,10 +43,9 @@ struct CombinedProductData {
 class CombineProductPositionData : public BT::SyncActionNode
 {
   public:
-    CombineProductPositionData(const std::string& name, const BT::NodeConfiguration& config)
-    : BT::SyncActionNode(name, config)
+    CombineProductPositionData(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
+    : BT::SyncActionNode(name, config), node_(params.nh)
     {
-      node_ = rclcpp::Node::make_shared("sensor_fusion");
     }
 
     static BT::PortsList providedPorts()
@@ -260,6 +261,12 @@ class QueueValues : public BT::SyncActionNode
       auto raw_port = getRawPortValue("queue");
       if(!isBlackboardPointer(raw_port)){
         convertFromString(raw_port);
+      } else {
+        auto expected = getInput<BT::StringView>("queue");
+        if (!expected) {
+          throw BT::RuntimeError("The queue port must be a static string. Error: ", expected.error());
+        }
+        convertFromString(BT::StringView(expected.value()));
       }
     }
 
@@ -296,11 +303,10 @@ class QueueValues : public BT::SyncActionNode
 };
 
 
-
 // create plugin that can be loaded at run-time
-BT_REGISTER_NODES(factory)
+BT_REGISTER_ROS_NODES(factory, params)
 {
-  factory.registerNodeType<CombineProductPositionData>("SFCombineProductPositionData");
+  factory.registerNodeType<CombineProductPositionData>("SFCombineProductPositionData", params);
   factory.registerNodeType<QueueValues<double>>("QueueDouble");
 }
 
@@ -310,12 +316,14 @@ int main(int argc, char ** argv)
   rclcpp::init(argc, argv);
 
   BT::BehaviorTreeFactory factory;
+  
+  auto sensor_fusion_node = rclcpp::Node::make_shared("SensorFusion");
+  BT::RosNodeParams params(sensor_fusion_node);
 
-  factory.registerNodeType<CombineProductPositionData>("SFCombineProductPositionData");
+  factory.registerNodeType<CombineProductPositionData>("SFCombineProductPositionData", params);
+  factory.registerNodeType<GetDetectionBoxesClient>("SFDetectionBoxesClient", params);
   factory.registerNodeType<QueueValues<double>>("QueueDouble");
-  // register RosServiceNode
-  auto detection_boxes_node = rclcpp::Node::make_shared("SFDetectionBoxesClient");
-  factory.registerNodeType<GetDetectionBoxesClient>(detection_boxes_node->get_name(), BT::RosNodeParams(detection_boxes_node));
+
 
   // create TreeNode model for Groot and save to file
   std::ofstream file("/home/ros/TurtleBot/ros2_ws/src/sensor_fusion/src/bt_sensor_fusion_models.xml");

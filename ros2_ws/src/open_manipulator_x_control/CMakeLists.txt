@@ -49,6 +49,7 @@ if(BUILD_PLUGIN)
     gripper_control_plugin 
     "moveit_ros_planning_interface"
     "behaviortree_cpp"
+    "behaviortree_ros2"
   )
 
   # install plugin for other packages to load

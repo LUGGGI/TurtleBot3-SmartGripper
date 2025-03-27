@@ -1,15 +1,18 @@
 #ifndef GRIPPER_CONTROL_HPP
 #define GRIPPER_CONTROL_HPP
 
+#include <rclcpp/rclcpp.hpp>
+
 #include <moveit/move_group_interface/move_group_interface.h>
 
 #include "behaviortree_cpp/behavior_tree.h"
+#include "behaviortree_ros2/plugins.hpp"
 
 /// @brief GripperControl, this class will open and close the gripper
 class GripperControl
 {
     public:
-        GripperControl();
+        GripperControl(const std::shared_ptr<rclcpp::Node>& node);
         ~GripperControl();
 
         /// @brief open the gripper
@@ -33,11 +36,14 @@ class GripperControl
 class BTGripperOpenNode : public BT::ThreadedAction
 {
     public:
-        BTGripperOpenNode(const std::string& name);
+        BTGripperOpenNode(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params);
 
         BT::NodeStatus tick() override;
+
+        static BT::PortsList providedPorts(){return {};}
     
     private:
+        rclcpp::Node::SharedPtr node_;
         std::shared_ptr<GripperControl> gripper_control;
 };
 
@@ -45,11 +51,14 @@ class BTGripperOpenNode : public BT::ThreadedAction
 class BTGripperCloseNode : public BT::ThreadedAction
 {
     public:
-        BTGripperCloseNode(const std::string& name);
+        BTGripperCloseNode(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params);
 
         BT::NodeStatus tick() override;
+
+        static BT::PortsList providedPorts(){return {};}
     
     private:
+        rclcpp::Node::SharedPtr node_;
         std::shared_ptr<GripperControl> gripper_control;
 };
 

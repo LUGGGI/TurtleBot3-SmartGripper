@@ -32,7 +32,7 @@ class PortLogger : public BT::SyncActionNode
       if (!expected)
       {
         RCLCPP_WARN(node_->get_logger(), "Message not provided");
-        getInput("message", message);
+        message = config().blackboard->template get<std::string>("message");
       }
       else
       {
