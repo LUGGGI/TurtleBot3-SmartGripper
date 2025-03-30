@@ -4,6 +4,7 @@
 #include <fstream>
 
 #include "rclcpp/rclcpp.hpp"
+#include "rclcpp/wait_for_message.hpp"
 #include "sensor_msgs/msg/laser_scan.hpp"
 #include "geometry_msgs/msg/point.hpp"
 
@@ -12,6 +13,8 @@
 #include "behaviortree_cpp/behavior_tree.h"
 #include "behaviortree_cpp/bt_factory.h"
 #include "behaviortree_cpp/xml_parsing.h"
+
+#include "behaviortree_ros2/plugins.hpp"
 
 #include "../include/scan2position/bt_publish_point_node.hpp"
 
@@ -26,7 +29,7 @@
 #define X_OFFSET -0.024
 #define Y_OFFSET -0.01
 
-#define PRODUCT_DIAMETER 0.025
+#define PRODUCT_DIAMETER 0.027
 
 /// @brief ProductPosition, this class will hold the position of a detected product
 class ProductPosition {
@@ -41,16 +44,16 @@ class ProductPosition {
 class Scan2Position : public BT::StatefulActionNode
 {
     public:
-        Scan2Position(const std::string& name, const BT::NodeConfig& config) 
-            : BT::StatefulActionNode(name, config)
+        Scan2Position(const std::string& name, const BT::NodeConfig& config, const BT::RosNodeParams& params) 
+            : BT::StatefulActionNode(name, config), node_(params.nh)
         {
-            // subscribe to the scan topic
-            node_ = std::make_shared<rclcpp::Node>(name);
             subscription_ = node_->create_subscription<sensor_msgs::msg::LaserScan>(
                 "/scan", 
                 rclcpp::QoS(rclcpp::SystemDefaultsQoS()), 
                 std::bind(&Scan2Position::scan_callback, 
                 this, std::placeholders::_1));
+
+            context_ = node_->get_node_base_interface()->get_context();
 
             RCLCPP_DEBUG(node_->get_logger(), "Scan2Position Started!");
         }
@@ -88,10 +91,16 @@ class Scan2Position : public BT::StatefulActionNode
         }
 
         BT::NodeStatus onRunning() override
-        {   
-            spin_promise = std::promise<void>();
-            spin_future = spin_promise.get_future();
-            rclcpp::spin_until_future_complete(node_, spin_future);
+        {
+            // Wait for message of subscription
+            RCLCPP_DEBUG(node_->get_logger(), "Waiting for lidar scan message");
+            if (rclcpp::wait_for_message<sensor_msgs::msg::LaserScan>(scan_in, subscription_, context_, std::chrono::seconds(3)) == false) {
+                RCLCPP_ERROR(node_->get_logger(), "No lidar scan received!");
+                return BT::NodeStatus::FAILURE;
+            }
+
+            // get coordinates from the lidar scan
+            get_coordinates_from_lidar_scan();
             
             // find the products in the coordinates
             find_products();
@@ -102,7 +111,7 @@ class Scan2Position : public BT::StatefulActionNode
             }
 
             // get the median of the products positions as a product positions message
-            auto product_positions_msg = get_median_positions();
+            auto product_positions_msg = get_mean_positions();
 
             end_time = std::chrono::high_resolution_clock::now();
 
@@ -116,7 +125,7 @@ class Scan2Position : public BT::StatefulActionNode
         {
             RCLCPP_INFO(node_->get_logger(), "Scan2Position Halted!");
             // get the median of the products positions as a product positions message
-            auto product_positions_msg = get_median_positions();
+            auto product_positions_msg = get_mean_positions();
 
             // set the output
             setOutput<turtlebot_interfaces::msg::ProductPositions>("product_positions", product_positions_msg);
@@ -124,13 +133,46 @@ class Scan2Position : public BT::StatefulActionNode
 
 
     private:
-        /// Callback for the laser scan topic
-        void scan_callback (const sensor_msgs::msg::LaserScan::SharedPtr scan_in) 
+
+        // class variables
+
+        std::shared_ptr<rclcpp::Node> node_;
+        rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr subscription_;
+        std::shared_ptr<rclcpp::Context> context_;
+
+
+        std::chrono::_V2::system_clock::time_point start_time;
+        std::chrono::_V2::system_clock::time_point end_time;
+
+        float detection_height_;
+        size_t max_number_of_samples_;
+        size_t current_number_of_samples = 0;
+
+        sensor_msgs::msg::LaserScan scan_in;
+        std::vector<std::vector<ProductPosition>> products_positions;
+
+        float angle_min;
+        float angle_max;
+        float angle_increment;
+
+        std::vector<float> x_coordinates;
+        std::vector<float> y_coordinates;
+
+        // private class methods
+
+        /// Placeholder for the scan callback, should never be called
+        void scan_callback(const sensor_msgs::msg::LaserScan::SharedPtr msg) {
+            msg->scan_time;
+            RCLCPP_DEBUG(node_->get_logger(), "lidar scan callback");
+        }
+
+        /// Callback for the lidar scan topic
+        void get_coordinates_from_lidar_scan () 
         {
-            RCLCPP_DEBUG(node_->get_logger(), "Received new scan message!");
-            angle_min = scan_in->angle_min;
-            angle_max = scan_in->angle_max;
-            angle_increment = scan_in->angle_increment;
+            RCLCPP_DEBUG(node_->get_logger(), "Creating coordinates from the lidar scan");
+            angle_min = scan_in.angle_min;
+            angle_max = scan_in.angle_max;
+            angle_increment = scan_in.angle_increment;
 
             RCLCPP_DEBUG(node_->get_logger(), "angle_min: %f;", angle_min);
             RCLCPP_DEBUG(node_->get_logger(), "angle_max: %f;", angle_max);
@@ -146,32 +188,30 @@ class Scan2Position : public BT::StatefulActionNode
             int valid_points_count = 0;
             
 
-            // copy the coordinates of the laser scan into a vector
-            for (size_t i=0; i<scan_in->ranges.size(); ++i) {
+            // copy the coordinates of the lidar scan into a vector
+            for (size_t i=0; i<scan_in.ranges.size(); ++i) {
                 // skip nan values
-                if (std::isnan(scan_in->ranges[i])){
+                if (std::isnan(scan_in.ranges[i])){
                     continue;
                 }
                 if (angle_min + i*angle_increment < ANGLE_THRESHOLD) {
                     // copy the first 35° into a separate vector
-                    x_coordinates_begin.push_back(scan_in->ranges[i]*cos(angle_min + i*angle_increment) + X_OFFSET);
-                    y_coordinates_begin.push_back(scan_in->ranges[i]*sin(angle_min + i*angle_increment) + Y_OFFSET);
+                    x_coordinates_begin.push_back(scan_in.ranges[i]*cos(angle_min + i*angle_increment) + X_OFFSET);
+                    y_coordinates_begin.push_back(scan_in.ranges[i]*sin(angle_min + i*angle_increment) + Y_OFFSET);
                 }
                 else if (angle_min + i*angle_increment > angle_max - ANGLE_THRESHOLD) {
                     // copy the last 35° into the begining of the vector
-                    x_coordinates.push_back(scan_in->ranges[i]*cos(angle_min + i*angle_increment) + X_OFFSET);
-                    y_coordinates.push_back(scan_in->ranges[i]*sin(angle_min + i*angle_increment) + Y_OFFSET);
+                    x_coordinates.push_back(scan_in.ranges[i]*cos(angle_min + i*angle_increment) + X_OFFSET);
+                    y_coordinates.push_back(scan_in.ranges[i]*sin(angle_min + i*angle_increment) + Y_OFFSET);
                 }
                 ++valid_points_count;
             }
             // copy the coordinates first 35° to the end of the vector, this way the product can be detected in the middle (between first and last values)
             x_coordinates.insert(x_coordinates.end(), x_coordinates_begin.begin(), x_coordinates_begin.end());
-            y_coordinates.insert(y_coordinates.end(), y_coordinates_begin.begin(), y_coordinates_begin.end());
-
-            spin_promise.set_value();
         }
 
         void find_products() {
+            RCLCPP_DEBUG(node_->get_logger(), "Finding products in the coordinates");
             /// number of products detected this callback
             unsigned int number_of_products_detected = 0;
             
@@ -187,9 +227,15 @@ class Scan2Position : public BT::StatefulActionNode
                 }
                 RCLCPP_DEBUG(node_->get_logger(), "Found first edge at point %3ld: (%.4f > %.4f)", i+1, x_coordinates[i], x_coordinates[i+1]);
 
+                // calculate how many points are within the threshold to be part of the product
+                double angular_size_of_product = 2 * atan2(PRODUCT_DIAMETER, 2 * x_coordinates[i+1]);
+                size_t product_size_in_points = angular_size_of_product / angle_increment;
+                RCLCPP_DEBUG(node_->get_logger(), "--Product size in points: %ld, asize: %.4f, atx: %.4f", product_size_in_points, angular_size_of_product, x_coordinates[i+1]);
+
+
                 // check if the next points are within the threshold to be part of the product
                 int found_second_edge_at = -1;
-                for (size_t j=1; j<MAX_PRODUCT_DETECTION_POINTS; j++) {
+                for (size_t j=1; j<product_size_in_points+2; j++) {
                     // check for second edge
                     if (x_coordinates[i+1+j] > x_coordinates[i+1] + PRODUCT_CHECK_THRESHOLD_INSIDE) {
                         // to reduce wrong detections also check if the next point is further away to not be part of a product
@@ -222,6 +268,8 @@ class Scan2Position : public BT::StatefulActionNode
                     continue;
                 }
 
+                // a product was detected
+
                 float position_x = 10.0;
                 // calculate the x position of front of the product (smallest x value)
                 for (int j=0; j<=found_second_edge_at; j++) {
@@ -249,25 +297,53 @@ class Scan2Position : public BT::StatefulActionNode
             ++current_number_of_samples;
         }
 
-        /// @brief get the median of the products positions
-        /// @return the median of the products positions
-        turtlebot_interfaces::msg::ProductPositions get_median_positions() {
+        /// @brief get the mean of the middle of the products positions
+        /// @return the mean of the products positions
+        turtlebot_interfaces::msg::ProductPositions get_mean_positions() {
             turtlebot_interfaces::msg::ProductPositions product_positions_msg;
             for (auto product_positions : products_positions) {
-
+                unsigned int number_of_outliers = 0;
                 std::sort(product_positions.begin(), product_positions.end(), [](ProductPosition a, ProductPosition b) {
                     return a.x < b.x;
                 });
                 float median_x = product_positions[product_positions.size()/2].x;
+                // remove the outliers
+                for (size_t i = 0; i < product_positions.size(); ++i) {
+                    if (abs(product_positions[i].x - median_x) > PRODUCT_DIAMETER) {
+                        product_positions.erase(product_positions.begin() + i);
+                        --i;
+                        ++number_of_outliers;
+                    }
+                }
+                // get the mean of the x positions
+                double mean_X = 0;
+                for (size_t i = 0; i < product_positions.size(); ++i) {
+                    mean_X += product_positions[i].x;
+                }
+                mean_X /= product_positions.size();
 
                 std::sort(product_positions.begin(), product_positions.end(), [](ProductPosition a, ProductPosition b) {
                     return a.y < b.y;
                 });
                 float median_y = product_positions[product_positions.size()/2].y;
+                // remove the outliers
+                for (size_t i = 0; i < product_positions.size(); ++i) {
+                    if (abs(product_positions[i].y - median_y) > PRODUCT_DIAMETER) {
+                        product_positions.erase(product_positions.begin() + i);
+                        --i;
+                        ++number_of_outliers;
+                    }
+                }
+                // get the mean of the y positions
+                double mean_Y = 0;
+                for (size_t i = 0; i < product_positions.size(); ++i) {
+                    mean_Y += product_positions[i].y;
+                }
+                mean_Y /= product_positions.size();
 
                 // add the median position to the message
-                product_positions_msg.positions.push_back(createPoint(median_x, median_y, detection_height_));
-                RCLCPP_INFO(node_->get_logger(), "Product detected at x: %.4f, y: %.4f, z: %4f", median_x, median_y, detection_height_);
+                product_positions_msg.positions.push_back(createPoint(mean_X, mean_Y, detection_height_));
+                RCLCPP_INFO(node_->get_logger(), "Product detected at x: %.4f, y: %.4f, z: %4f; outliers: %d", mean_X, mean_Y, detection_height_, number_of_outliers);
             }
             product_positions_msg.num_positions = products_positions.size();
             return product_positions_msg;
@@ -281,35 +357,13 @@ class Scan2Position : public BT::StatefulActionNode
             point.z = z;
             return point;
         }
-
-        std::shared_ptr<rclcpp::Node> node_;
-        rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr subscription_;
-        std::promise<void> spin_promise;
-        std::future<void> spin_future;
-
-        std::chrono::_V2::system_clock::time_point start_time;
-        std::chrono::_V2::system_clock::time_point end_time;
-
-        float detection_height_;
-        size_t max_number_of_samples_;
-        size_t current_number_of_samples = 0;
-
-        std::vector<std::vector<ProductPosition>> products_positions;
-
-        float angle_min;
-        float angle_max;
-        float angle_increment;
-
-        std::vector<float> x_coordinates;
-        std::vector<float> y_coordinates;
-
 };
     
 
 // create plugin that can be loaded at run-time
-BT_REGISTER_NODES(factory)
+BT_REGISTER_ROS_NODES(factory, params)
 {
-    factory.registerNodeType<Scan2Position>("Scan2Position");
+    factory.registerNodeType<Scan2Position>("Scan2Position", params);
 }
 
 
@@ -323,11 +377,11 @@ int main(int argc, char * argv[])
 
     BT::BehaviorTreeFactory factory;
 
+    auto scan2position_node = rclcpp::Node::make_shared("Scan2Position");
+    BT::RosNodeParams params(scan2position_node);
     
-    factory.registerNodeType<Scan2Position>("Scan2Position");
-    // register RosTopicPubNode
-    auto publish_point_node = rclcpp::Node::make_shared("PublishPoint");
-    factory.registerNodeType<BTPublishPointNode>("PublishPoint", BT::RosNodeParams(publish_point_node));
+    factory.registerNodeType<Scan2Position>("Scan2Position", params);
+    // factory.registerNodeType<BTPublishPointNode>("PublishPoint", params);
 
     // create TreeNode model for Groot and save to file
     std::ofstream file("/home/ros/TurtleBot/ros2_ws/src/scan2position/src/bt_scan2position_models.xml");
