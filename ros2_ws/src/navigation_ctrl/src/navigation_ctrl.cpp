@@ -443,7 +443,7 @@ class NavCmdGetMoveToPoint : public BT::SyncActionNode
 
 
 /// @brief Register custom nodes with the BehaviorTreeFactory
-void registerArmControlNodes(BT::BehaviorTreeFactory& factory, const BT::RosNodeParams& params)
+void registerNavCmdNodes(BT::BehaviorTreeFactory& factory, const BT::RosNodeParams& params)
 {
   factory.registerNodeType<NavCmdSetInitPose>("NavCmdSetInitPose", params);
   factory.registerNodeType<NavCmdWaitUntilNav2Active>("NavCmdWaitUntilNav2Active", params);
@@ -457,7 +457,7 @@ void registerArmControlNodes(BT::BehaviorTreeFactory& factory, const BT::RosNode
 // create plugins that can be loaded at run-time
 BT_REGISTER_ROS_NODES(factory, params)
 {
-  registerArmControlNodes(factory, params);
+  registerNavCmdNodes(factory, params);
 }
 
 
@@ -471,7 +471,7 @@ int main(int argc, char ** argv)
   BT::RosNodeParams params(navigation_ctrl_node);
   // params.server_timeout = std::chrono::seconds(60);
   params.wait_for_server_timeout = std::chrono::seconds(10);
-  registerArmControlNodes(factory, params);
+  registerNavCmdNodes(factory, params);
 
   // create TreeNode model for Groot and save to file
   std::ofstream file("/home/ros/TurtleBot/ros2_ws/src/navigation_ctrl/src/bt_navigation_ctrl_models.xml");

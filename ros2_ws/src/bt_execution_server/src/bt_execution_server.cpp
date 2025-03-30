@@ -48,7 +48,6 @@ class RosBTNode
 
     std::string path;
     BT::RosNodeParams params;
-  private:
     rclcpp::Node::SharedPtr node_;
 };
 
@@ -92,7 +91,10 @@ int main(int argc, char ** argv)
     RCLCPP_WARN(rclcpp::get_logger("rclcpp"), "No tree_path provided using default; (write it in "" after ros2 run bt_execution_server bt_execution_server)");
   }
   else {
-    tree_path = argv[1];
+    // check if first character is a quote
+    if (argv[1][0] == '"') {
+      tree_path = argv[1];
+    }
   }
   RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Executing Behavior Tree from file: %s", tree_path.c_str());
 
@@ -105,11 +107,23 @@ int main(int argc, char ** argv)
   // register ROS nodes
   RosBTNode ros_bt_nodes[] = {
     RosBTNode(
+      scan2position_plugins_path + "libscan2position_plugin.so", 
+      "Scan2Position"),
+    RosBTNode(
       scan2position_plugins_path + "libbt_publish_point_node_plugin.so", 
       "PublishPoint"),
     RosBTNode(
+      arm_control_plugins_path + "libopen_manipulator_x_control_plugin.so",
+      "ArmControl"),
+    RosBTNode(
+      arm_control_plugins_path + "libgripper_control_plugin.so",
+      "GripperControl"),
+    RosBTNode(
       arm_control_plugins_path + "libbt_subscribe_point_node_plugin.so", 
       "SubscribePoint"),
+    RosBTNode(
+      sensor_fusion_plugins_path + "libsensor_fusion_plugin.so",
+      "SensorFusion"),
     RosBTNode(
       sensor_fusion_plugins_path + "libbt_get_detection_boxes_srv_client_plugin.so", 
       "GetDetectionBoxes", 10),
@@ -123,14 +137,9 @@ int main(int argc, char ** argv)
 
   for (auto& ros_bt_node : ros_bt_nodes)
   {
+    RCLCPP_DEBUG(rclcpp::get_logger("rclcpp"), "Registering ROS node: %s", ros_bt_node.node_->get_name());
     RegisterRosNode(factory, ros_bt_node.path, ros_bt_node.params);
   }
-  
-  // register custom BT nodes
-  factory.registerFromPlugin(scan2position_plugins_path + "libscan2position_plugin.so");
-  factory.registerFromPlugin(arm_control_plugins_path + "libopen_manipulator_x_control_plugin.so");
-  factory.registerFromPlugin(arm_control_plugins_path + "libgripper_control_plugin.so");
-  factory.registerFromPlugin(sensor_fusion_plugins_path + "libsensor_fusion_plugin.so");
   
   // load behavior tree from file
   auto tree = factory.createTreeFromFile(tree_path);

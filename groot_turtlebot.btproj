@@ -2,9 +2,9 @@
 <root BTCPP_format="4" project_name="Project">
     <include path="ros2_ws/src/behavior_trees/move_arm_tree.xml"/>
     <include path="ros2_ws/src/behavior_trees/my_tree.xml"/>
-    <include path="ros2_ws/src/behavior_trees/navigation_ctrl_tree.xml"/>
     <include path="ros2_ws/src/behavior_trees/scan2position_tree.xml"/>
     <include path="ros2_ws/src/behavior_trees/sensor_fusion_tree.xml"/>
+    <include path="ros2_ws/src/logger_bt/src/bt_logger_models.xml"/>
     <include path="ros2_ws/src/navigation_ctrl/src/bt_navigation_ctrl_models.xml"/>
     <include path="ros2_ws/src/open_manipulator_x_control/src/bt_arm_control_models.xml"/>
     <include path="ros2_ws/src/scan2position/src/bt_scan2position_models.xml"/>
@@ -33,13 +33,16 @@
             <input_port name="product_color" default="{product_color}">The product color to search for</input_port>
             <output_port name="product_position" default="{product_position}">The position of the detected product</output_port>
         </SubTree>
-        <SubTree ID="GoToArmReachPosition" editable="true">
+        <SubTree ID="GoToArmReach" editable="true">
             <input_port name="product_color" default="{product_color}">The product color to search for</input_port>
         </SubTree>
+        <SubTree ID="GoToPoseAndArmReach" editable="true">
+            <input_port name="pose" default="{pose}">The Pose to first move to.</input_port>
+            <input_port name="yaw" default="{yaw}">The amount of turn after reaching the pose.</input_port>
+            <input_port name="product_color" default="{product_color}">The color of the product to look for.</input_port>
+        </SubTree>
         <SubTree ID="GoToPoseAndTurn" editable="true">
-            <input_port name="x">The x position to move to</input_port>
-            <input_port name="y">The y position to move to</input_port>
-            <input_port name="orientation_1" default="0">The orientation to move to bevor turning</input_port>
+            <input_port name="pose" default="{pose}">&lt;x;y;yaw&gt;The Pose to move to before turning.</input_port>
             <input_port name="orientation_2">The orientation to turn after move is completed</input_port>
         </SubTree>
         <Action ID="GripperClose"/>
@@ -67,30 +70,34 @@
             <output_port name="orientation" type="double">The orientation to spin to before traveling</output_port>
         </Action>
         <Action ID="NavCmdGoToPose">
-            <input_port name="x" type="double">The x position of the initial pose</input_port>
-            <input_port name="y" type="double">The y position of the initial pose</input_port>
-            <input_port name="orientation" type="double">The orientation of the initial pose in degrees</input_port>
+            <input_port name="pose" default="{pose}" type="std::string">The x, y, and yaw of the goal pose, separated by semicolons</input_port>
         </Action>
-        <Action ID="NavCmdSetInitPosition">
-            <input_port name="x" type="double">The x position of the initial pose</input_port>
-            <input_port name="y" type="double">The y position of the initial pose</input_port>
-            <input_port name="orientation" type="double">The orientation of the initial pose in degrees</input_port>
-        </Action>
+        <Condition ID="NavCmdSetInitPose">
+            <input_port name="x" default="0.150000" type="double">The x position of the initial pose</input_port>
+            <input_port name="y" default="0.000000" type="double">The y position of the initial pose</input_port>
+            <input_port name="orientation" default="0.000000" type="double">The orientation of the initial pose in degrees</input_port>
+        </Condition>
         <Action ID="NavCmdTurn">
             <input_port name="turn_yaw" default="{turn_yaw}" type="double">The angular distance to spin in degrees</input_port>
             <input_port name="time_allowance" default="10" type="int">The time allowed to reach the goal in seconds</input_port>
             <output_port name="final_yaw" default="{final_yaw}" type="double">The final yaw after spinning, can be less than target_yaq in case of FAILURE</output_port>
         </Action>
+        <Action ID="NavCmdWaitUntilNav2Active">
+            <input_port name="timeout" default="10" type="int">The time to wait for the navigation2 to become active in seconds</input_port>
+        </Action>
         <SubTree ID="PickProduct" editable="true">
             <input_port name="product_color" default="{product_color}">The product color to search for</input_port>
         </SubTree>
+        <Action ID="PortLogger">
+            <input_port name="message" type="BT::AnyTypeAllowed">The message to log</input_port>
+        </Action>
         <Condition ID="PublishPoint">
             <input_port name="product_positions" type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The positions to publish</input_port>
             <input_port name="topic_name" type="std::string">The topic to publish to</input_port>
         </Condition>
         <Action ID="QueueDouble">
             <output_port name="value" type="double"/>
-            <input_port name="queue" type="std::string_view"/>
+            <input_port name="queue" type="std::string_view">The queue of values to output, will loop through the values</input_port>
         </Action>
         <Action ID="SFCombineProductPositionData">
             <input_port name="product_positions" type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The positions of the detected products</input_port>

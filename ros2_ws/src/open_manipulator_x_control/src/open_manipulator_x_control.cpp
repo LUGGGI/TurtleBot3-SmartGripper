@@ -396,9 +396,6 @@ void registerArmControlNodes(BT::BehaviorTreeFactory& factory, const BT::RosNode
     factory.registerNodeType<BTMoveArmToHomeNode>("MoveArmToHome", params);
     factory.registerNodeType<BTCreatePointNode>("CreatePoint");
     factory.registerNodeType<ArmIsPositionReachable>("ArmIsPositionReachable");
-    factory.registerNodeType<BTSubscribePointNode>("SubscribePoint", params);
-    factory.registerNodeType<BTGripperOpenNode>("GripperOpen", params);
-    factory.registerNodeType<BTGripperCloseNode>("GripperClose", params);
 }
 
 // create plugin that can be loaded at run-time
@@ -418,7 +415,11 @@ int main(int argc, char ** argv)
     auto arm_control_node = rclcpp::Node::make_shared("ArmControl");
     BT::RosNodeParams params(arm_control_node);
 
-    registerArmControlNodes(factory, params);
+    // registerArmControlNodes(factory, params);
+
+    // factory.registerNodeType<BTSubscribePointNode>("SubscribePoint", params);
+    // factory.registerNodeType<BTGripperOpenNode>("GripperOpen", params);
+    // factory.registerNodeType<BTGripperCloseNode>("GripperClose", params);
     
     // create TreeNode model for Groot and save to file
     std::ofstream file("/home/ros/TurtleBot/ros2_ws/src/open_manipulator_x_control/src/bt_arm_control_models.xml");

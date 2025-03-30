@@ -321,7 +321,7 @@ int main(int argc, char ** argv)
   BT::RosNodeParams params(sensor_fusion_node);
 
   factory.registerNodeType<CombineProductPositionData>("SFCombineProductPositionData", params);
-  factory.registerNodeType<GetDetectionBoxesClient>("SFDetectionBoxesClient", params);
+  // factory.registerNodeType<GetDetectionBoxesClient>("SFDetectionBoxesClient", params);
   factory.registerNodeType<QueueValues<double>>("QueueDouble");
 
 
