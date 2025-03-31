@@ -14,6 +14,7 @@
 #include <nav2_msgs/action/spin.hpp>
 #include <nav2_msgs/action/back_up.hpp>
 #include <builtin_interfaces/msg/duration.hpp>
+#include <std_srvs/srv/set_bool.hpp>
 #include "turtlebot_interfaces/action/nav_set_init_pose.hpp"
 #include "turtlebot_interfaces/action/nav_go_to_pose.hpp"
 
@@ -37,13 +38,9 @@ class NavCmdBaseClass: public BT::RosActionNode<T>
 {
   public:
     NavCmdBaseClass(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params, std::string action_name)
-      : BT::RosActionNode<T>(name, config, [&params, &action_name] { 
-        BT::RosNodeParams updated_params = params;
-        // using lambda expression to set the action server name
-        updated_params.default_port_value = action_name;
-        return updated_params; 
-      }())
+      : BT::RosActionNode<T>(name, config, params)
     {
+      BT::RosActionNode<T>::setActionName(action_name);
     }
 };
 
@@ -243,6 +240,12 @@ class NavCmdGoToPose : public NavCmdBaseClass<nav2_msgs::action::NavigateToPose>
       return BT::NodeStatus::RUNNING;
     }
 
+    BT::NodeStatus onFailure(BT::ActionNodeErrorCode error) override
+    {
+      RCLCPP_ERROR(logger(), "Failed to go to pose: %s. Error: %s", print_pose(current_pose_).c_str(), toStr(error));
+      return BT::NodeStatus::FAILURE;
+    }
+
   private:
     geometry_msgs::msg::PoseStamped current_pose_;
     rclcpp::Time last_feedback_print_time_;
@@ -281,6 +284,13 @@ class NavCmdDrive : public NavCmdBaseClass<T2>
       BT::TreeNode::getInput("speed", goal.speed);
       BT::TreeNode::getInput("time_allowance", goal.time_allowance.sec);
 
+      current_distance_ = -1;
+      if (auto node = this->node_.lock()) {
+        last_feedback_print_time_ = node->now();
+      } else {
+        throw BT::RuntimeError("Failed to lock node_ weak pointer");
+      }
+
       RCLCPP_INFO(BT::RosActionNode<T2>::logger(), "%s %.2f m on heading at %.2f m/s", action_name.c_str(), goal.target.x, goal.speed);
 
       return true;
@@ -304,13 +314,27 @@ class NavCmdDrive : public NavCmdBaseClass<T2>
     BT::NodeStatus onFeedback(const std::shared_ptr<const typename BT::RosActionNode<T2>::Feedback> feedback)
     {
       current_distance_ = feedback->distance_traveled;
-      RCLCPP_INFO(BT::RosActionNode<T2>::logger(), "%s: distance traveled: %f m", action_name.c_str(), current_distance_);
+      if (auto node = this->node_.lock()) {
+        if (node->now() - last_feedback_print_time_ > rclcpp::Duration::from_seconds(1)) {
+          last_feedback_print_time_ = node->now();
+          RCLCPP_INFO(BT::RosActionNode<T2>::logger(), "%s: distance traveled: %f m", action_name.c_str(), current_distance_);
+        }
+      } else {
+        throw BT::RuntimeError("Failed to lock node_ weak pointer");
+      }
       return BT::NodeStatus::RUNNING;
+    }
+
+    BT::NodeStatus onFailure(BT::ActionNodeErrorCode error) override
+    {
+      RCLCPP_ERROR(BT::RosActionNode<T2>::logger(), "%s failed after %f m. Error: %s", action_name.c_str(), current_distance_, toStr(error));
+      return BT::NodeStatus::FAILURE;
     }
 
   private:
     std::string action_name;
     double current_distance_;
+    rclcpp::Time last_feedback_print_time_;
 };
 
 
@@ -357,6 +381,11 @@ class NavCmdTurn : public NavCmdBaseClass<nav2_msgs::action::Spin>
       getInput("turn_yaw", goal.target_yaw);
       getInput("time_allowance", goal.time_allowance.sec);
       current_yaw_ = 0;
+      if (auto node = this->node_.lock()) {
+        last_feedback_print_time_ = node->now();
+      } else {
+        throw BT::RuntimeError("Failed to lock node_ weak pointer");
+      }
 
       RCLCPP_INFO(logger(), "Spin %.2f degrees", goal.target_yaw);
       goal.target_yaw *= M_PI / 180;  // convert to radians
@@ -382,12 +411,27 @@ class NavCmdTurn : public NavCmdBaseClass<nav2_msgs::action::Spin>
     BT::NodeStatus onFeedback(const std::shared_ptr<const Feedback> feedback) override
     {
       current_yaw_ = feedback->angular_distance_traveled * 180 / M_PI;
-      RCLCPP_INFO(logger(), "Feedback: yaw rotated: %f degrees", current_yaw_);
+      if (auto node = this->node_.lock()) {
+        if (node->now() - last_feedback_print_time_ > rclcpp::Duration::from_seconds(1)) {
+          last_feedback_print_time_ = node->now();
+          RCLCPP_INFO(logger(), "Feedback: yaw rotated: %f degrees", current_yaw_);
+        }
+      } else {
+        throw BT::RuntimeError("Failed to lock node_ weak pointer");
+      }
       return BT::NodeStatus::RUNNING;
+    }
+
+    BT::NodeStatus onFailure(BT::ActionNodeErrorCode error) override
+    {
+      setOutput("final_yaw", current_yaw_);
+      RCLCPP_ERROR(logger(), "Failed to spin after %f degree. Error: %s", current_yaw_, toStr(error));
+      return BT::NodeStatus::FAILURE;
     }
 
   private:
     double current_yaw_;
+    rclcpp::Time last_feedback_print_time_;
 };
 
 
@@ -442,6 +486,54 @@ class NavCmdGetMoveToPoint : public BT::SyncActionNode
 };
 
 
+class NavCmdKeepoutToggle : public BT::RosServiceNode<std_srvs::srv::SetBool>
+{
+  public:
+    NavCmdKeepoutToggle(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
+      : BT::RosServiceNode<std_srvs::srv::SetBool>(name, config, params)
+    {
+      BT::RosServiceNode<std_srvs::srv::SetBool>::setServiceName("/local_costmap/keepout_filter/toggle_filter");
+    }
+
+    static BT::PortsList providedPorts()
+    {
+      return {
+        BT::InputPort<bool>("enable", true, "true to enable the keepout zone, false to disable")
+      };
+    }
+
+    bool setRequest(Request::SharedPtr& request) override 
+    {
+      getInput("enable", enable_);
+      request->data = enable_;
+      return true;
+    }
+
+    BT::NodeStatus onResponseReceived(const Response::SharedPtr& response) override
+    {
+      if (response->success) {
+        if (enable_) {
+          RCLCPP_INFO(logger(), "Enabled keepout zone");
+        } else {
+          RCLCPP_INFO(logger(), "Disabled keepout zone");
+        }
+        return BT::NodeStatus::SUCCESS;
+      } else {
+        RCLCPP_ERROR(logger(), "Failed to toggle keepout zone: %s", response->message.c_str());
+        return BT::NodeStatus::FAILURE;
+      }
+    }
+
+    BT::NodeStatus onFailure(BT::ServiceNodeErrorCode error) override
+    {
+      RCLCPP_ERROR(logger(), "Failed to toggle keepout zone. Error: %s", toStr(error));
+      return BT::NodeStatus::FAILURE;
+    }
+
+  private:
+    bool enable_;
+};
+
 /// @brief Register custom nodes with the BehaviorTreeFactory
 void registerNavCmdNodes(BT::BehaviorTreeFactory& factory, const BT::RosNodeParams& params)
 {
@@ -452,6 +544,7 @@ void registerNavCmdNodes(BT::BehaviorTreeFactory& factory, const BT::RosNodePara
   factory.registerNodeType<NavCmdDriveBackward>("NavCmdDriveBackward", params);
   factory.registerNodeType<NavCmdTurn>("NavCmdTurn", params);
   factory.registerNodeType<NavCmdGetMoveToPoint>("NavCmdGetMoveToPoint", params);
+  factory.registerNodeType<NavCmdKeepoutToggle>("NavCmdKeepoutToggle", params);
 }
 
 // create plugins that can be loaded at run-time

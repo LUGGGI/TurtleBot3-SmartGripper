@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <root BTCPP_format="4"
-      main_tree_to_execute="TestTreeSub">
+      main_tree_to_execute="MainTree">
   <BehaviorTree ID="BackUpAndTurn">
     <Sequence>
       <ForceSuccess>
@@ -21,9 +21,8 @@
   </BehaviorTree>
 
   <BehaviorTree ID="FindProduct">
-    <Sequence _skipIf="0; turn_num := 0">
-      <Script code="product_color := &apos;BLUE&apos;"
-              _skipIf="true"/>
+    <Sequence>
+      <Script code="turn_num := 0"/>
       <RetryUntilSuccessful num_attempts="11">
         <Fallback>
           <SubTree ID="GetProductPosition"
@@ -54,8 +53,6 @@
   <BehaviorTree ID="GetProductPosition">
     <RetryUntilSuccessful num_attempts="2">
       <Sequence>
-        <Script code="product_color := &apos;BLUE&apos;"
-                _skipIf="true"/>
         <ParallelAll max_failures="1">
           <Scan2Position product_positions="{product_postitions}"
                          detection_height="0.18"
@@ -80,7 +77,7 @@
                _autoremap="false"/>
       <Fallback>
         <ArmIsPositionReachable goal_point="{product_position}"
-                                max_reach="0.350000"/>
+                                max_reach="0.30000"/>
         <Sequence name="DriveIntoArmReach">
           <NavCmdGetMoveToPoint point="{product_position}"
                                 gap_to_point="0.25"
@@ -101,11 +98,9 @@
   <BehaviorTree ID="GoToPoseAndArmReach">
     <RetryUntilSuccessful num_attempts="2">
       <Sequence>
-        <ForceSuccess>
-          <SubTree ID="GoToPoseAndTurn"
-                   pose="{pose}"
-                   orientation_2="{yaw}"/>
-        </ForceSuccess>
+        <SubTree ID="GoToPoseAndTurn"
+                 pose="{pose}"
+                 orientation_2="{yaw}"/>
         <SubTree ID="GoToArmReach"
                  product_color="{product_color}"/>
       </Sequence>
@@ -114,16 +109,18 @@
 
   <BehaviorTree ID="GoToPoseAndTurn">
     <Sequence>
+      <NavCmdKeepoutToggle enable="true"/>
       <RetryUntilSuccessful name="RetryGoToPose"
                             num_attempts="3">
         <NavCmdGoToPose pose="{pose}"/>
       </RetryUntilSuccessful>
+      <NavCmdKeepoutToggle enable="false"/>
       <Fallback>
         <NavCmdTurn name="Turn"
                     turn_yaw="{orientation_2}"
                     time_allowance="10"
                     final_yaw="{final_yaw}"
-                    _onFailure="back_to_start := - final_yaw"/>
+                    _onFailure="back_to_start := -final_yaw"/>
         <ForceFailure>
           <NavCmdTurn name="TurnBackToStart"
                       turn_yaw="{back_to_start}"
@@ -133,10 +130,12 @@
         <ForceFailure>
           <SubTree ID="TryGoBackwardForward"/>
         </ForceFailure>
-        <NavCmdTurn name="Turn"
-                    turn_yaw="{orientation_2}"
-                    time_allowance="10"
-                    final_yaw="{final_yaw}"/>
+        <ForceSuccess>
+          <NavCmdTurn name="Turn"
+                      turn_yaw="{orientation_2}"
+                      time_allowance="10"
+                      final_yaw="{final_yaw}"/>
+        </ForceSuccess>
       </Fallback>
     </Sequence>
   </BehaviorTree>
@@ -185,18 +184,40 @@
           </Sequence>
         </RetryUntilSuccessful>
       </Fallback>
+      <ForceSuccess>
+        <SFDetectionBoxesClient name="LoadModel"
+                                detection_boxes="{load_model}"/>
+      </ForceSuccess>
     </ParallelAll>
   </BehaviorTree>
 
   <BehaviorTree ID="MainTree">
     <Sequence name="root_squence">
-      <SubTree ID="PosesMF"
-               _autoremap="true"/>
-      <SubTree ID="InitRobot"/>
+      <Sequence name="Init">
+        <SubTree ID="PosesMF"
+                 _autoremap="true"/>
+        <Script code="current_order := 2"/>
+        <SubTree ID="InitRobot"
+                 _skipIf="true"/>
+      </Sequence>
       <KeepRunningUntilFailure>
         <Sequence name="FulfillOrder">
-          <Script name="GetOrder"
-                  code="product_color:=&apos;BLUE&apos;"/>
+          <Sequence name="GetOrder">
+            <PortLogger name="CurrentOrderNumber"
+                        message="{current_order}"/>
+            <Script name="Order0"
+                    code="product_color:=&apos;BLUE&apos;;&#10;pickup_pose := pickup_pose1;&#10;place_pose := place_pose2;&#10;pickup_yaw := pose1_yaw;&#10;pickup_yaw_bw := pose1_yaw_bw;&#10;place_yaw := pose2_yaw;&#10;place_yaw_bw := pose2_yaw_bw"
+                    _skipIf="current_order != 0"/>
+            <Script name="Order1"
+                    code="product_color:=&apos;RED&apos;;&#10;pickup_pose := pickup_pose1;&#10;place_pose := place_pose2;&#10;pickup_yaw := yaw_r;&#10;pickup_yaw_bw := yaw_l;&#10;place_yaw := yaw_l;&#10;place_yaw_bw := yaw_r"
+                    _skipIf="current_order != 1"/>
+            <Script name="Order2"
+                    code="product_color:=&apos;WHITE&apos;;&#10;pickup_pose := pickup_pose2;&#10;place_pose := place_pose1_2;&#10;pickup_yaw := yaw_l;&#10;pickup_yaw_bw := yaw_l;&#10;place_yaw := yaw_l;&#10;place_yaw_bw := yaw_r"
+                    _skipIf="current_order != 2"/>
+            <Script code="current_order += 1"/>
+            <PortLogger name="ProductColor"
+                        message="{product_color}"/>
+          </Sequence>
           <Sequence name="PickProduct">
             <SubTree ID="GoToPoseAndArmReach"
                      name="GoToPickupLocation"
@@ -207,7 +228,7 @@
                      product_color="{product_color}"/>
             <SubTree ID="BackUpAndTurn"
                      distance="0.2"
-                     turn_yaw="{pickup_yaw_backup}"/>
+                     turn_yaw="0"/>
           </Sequence>
           <Sequence name="PlaceProduct">
             <SubTree ID="GoToPoseAndArmReach"
@@ -218,9 +239,10 @@
             <SubTree ID="PlaceProduct"/>
             <SubTree ID="BackUpAndTurn"
                      distance="0.2"
-                     turn_yaw="{place_yaw_backup}"/>
+                     turn_yaw="0"/>
           </Sequence>
-          <SubTree ID="GoToStart"/>
+          <SubTree ID="GoToStart"
+                   _skipIf="true"/>
         </Sequence>
       </KeepRunningUntilFailure>
     </Sequence>
@@ -228,8 +250,6 @@
 
   <BehaviorTree ID="PickProduct">
     <Sequence>
-      <Script code="product_color :=  &apos;BLUE&apos;"
-              _skipIf="false"/>
       <SubTree ID="GetProductPosition"
                product_color="{product_color}"
                product_position="{product_position}"
@@ -258,38 +278,42 @@
 
   <BehaviorTree ID="PosesMF">
     <Sequence>
-      <Script code="pickup_pos:=&apos;0.70;-0.09;0&apos;"/>
-      <Script code="pickup_yaw:=-90"
-              _post="pickup_yaw_backup := (pickup_yaw * -1)"/>
-      <Script code="place_pos:=&apos;1.1;-2.25;-180&apos;"/>
-      <Script code="place_yaw:=90"
-              _post="place_yaw_backup := place_yaw"/>
+      <Script code="pickup_pose1 := &apos;0.70;-0.09;0&apos;;&#10;pickup_pose1_2 := &apos;0.70;-0.09;180&apos;;&#10;place_pose1 := &apos;1.0;-0.09;0&apos;;&#10;place_pose1_2 := &apos;1.0;-0.09;180&apos;"/>
+      <Script code="pickup_pose2 := &apos;0.7;-2.3;-180&apos;;&#10;place_pose2 := &apos;1.05;-2.3;-180&apos;"/>
+      <Script code="yaw_r := -90; &#10;yaw_l := 90"/>
     </Sequence>
   </BehaviorTree>
 
   <BehaviorTree ID="TestTree">
     <Sequence>
-      <Fallback>
-        <NavCmdWaitUntilNav2Active timeout="1"/>
-        <RetryUntilSuccessful num_attempts="5">
-          <Sequence>
-            <NavCmdSetInitPose x="0.150000"
-                               y="0.000000"
-                               orientation="0.000000"/>
-            <NavCmdWaitUntilNav2Active timeout="10"/>
-          </Sequence>
-        </RetryUntilSuccessful>
-      </Fallback>
-      <NavCmdGoToPose pose="0.5;0;0"/>
+      <SubTree ID="GoToPoseAndTurn"
+               pose="0.7;-0.09;0"
+               orientation_2="-90"/>
+      <Repeat num_cycles="5">
+        <Delay delay_msec="200">
+          <NavCmdSetInitPose x="0.150000"
+                             y="0.000000"
+                             orientation="0.000000"/>
+        </Delay>
+      </Repeat>
     </Sequence>
   </BehaviorTree>
 
   <BehaviorTree ID="TestTreeSub">
-    <Sequence>
-      <Scan2Position product_positions="{pp1}"
-                     detection_height="0.18"
-                     number_of_samples="1"/>
-    </Sequence>
+    <Fallback>
+      <NavCmdTurn name="Turn"
+                  turn_yaw="90"
+                  time_allowance="10"
+                  final_yaw="{final_yaw}"
+                  _onFailure="back_to_start := -final_yaw"/>
+      <Sequence>
+        <PortLogger message="{back_to_start}"/>
+        <NavCmdTurn name="TurnBackToStart"
+                    turn_yaw="{back_to_start}"
+                    time_allowance="10"
+                    final_yaw="{final_yaw}"/>
+      </Sequence>
+    </Fallback>
   </BehaviorTree>
 
   <BehaviorTree ID="TryGoBackwardForward">
@@ -412,6 +436,11 @@
                   default="{pose}"
                   type="std::string">The x, y, and yaw of the goal pose, separated by semicolons</input_port>
     </Action>
+    <Action ID="NavCmdKeepoutToggle">
+      <input_port name="enable"
+                  default="true"
+                  type="bool">true to enable the keepout zone, false to disable</input_port>
+    </Action>
     <Condition ID="NavCmdSetInitPose">
       <input_port name="x"
                   default="0.150000"
@@ -444,6 +473,10 @@
       <input_port name="product_color"
                   default="{product_color}">The product color to search for</input_port>
     </SubTree>
+    <Action ID="PortLogger">
+      <input_port name="message"
+                  type="BT::AnyTypeAllowed">The message to log</input_port>
+    </Action>
     <Action ID="QueueDouble">
       <output_port name="value"
                    type="double"/>

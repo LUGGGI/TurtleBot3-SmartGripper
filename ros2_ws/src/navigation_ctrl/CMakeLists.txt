@@ -17,6 +17,7 @@ set(dependencies
   nav2_msgs
   lifecycle_msgs
   builtin_interfaces
+  std_srvs
   tf2
   tf2_geometry_msgs
   behaviortree_cpp
