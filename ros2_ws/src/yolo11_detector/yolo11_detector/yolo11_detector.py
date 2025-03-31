@@ -1,7 +1,6 @@
 import time
 from os import environ
 import json
-import signal
 
 import rclpy
 from rclpy.node import Node
@@ -16,6 +15,8 @@ from turtlebot_interfaces.action import DetGetBoxes
 from turtlebot_interfaces.msg import DetectionBox
 from std_srvs.srv import SetBool
 
+MODEL = "model_v4n_ncnn_model"
+# Picamera2
 PICAMERA2_FOUND = False
 try:
     from picamera2 import Picamera2
@@ -106,7 +107,7 @@ class ObjectDetector(Node):
         self.publish_image = publish_image
       
 
-        self.detection_model = YOLO("/home/" + environ['USER'] + "/TurtleBot/ros2_ws/src/yolo11_detector/yolo11_detector/model_v3n_ncnn_model", task='detect')
+        self.detection_model = YOLO("/home/" + environ['USER'] + "/TurtleBot/ros2_ws/src/yolo11_detector/yolo11_detector/" + MODEL, task='detect')
 
         self.action_server = ActionServer(
             self,
@@ -124,8 +125,11 @@ class ObjectDetector(Node):
     def det_get_boxes_callback(self, goal_handle: ServerGoalHandle):
         '''Callback for the action server.'''
         self.get_logger().info("Received action goal, detecting boxes...")
-        result = self.convert_to_detection_boxes(self.detect())
-
+        for i in range(2):
+            result = self.convert_to_detection_boxes(self.detect())
+            if result.num_boxes == 0:
+                self.get_logger().info("No boxes detected. Trying again...")
+                time.sleep(1)
         if result.num_boxes == 0:
             goal_handle.abort()
         else:
