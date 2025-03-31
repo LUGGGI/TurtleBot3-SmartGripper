@@ -118,8 +118,9 @@ class ObjectDetector(Node):
         if capture_image is None:
             self.image_subscriber = ImageSubscriber()
 
-        self.detect(with_test_img=True)
         self.get_logger().info("Yolo11Detector initiated")
+        # time.sleep(20)
+        # self.detect(with_test_img=True)
 
 
     def det_get_boxes_callback(self, goal_handle: ServerGoalHandle):
