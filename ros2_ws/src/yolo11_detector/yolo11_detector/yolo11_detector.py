@@ -37,7 +37,7 @@ class CaptureImage(Node):
         self.__picam2.configure(picam2_config)
         self.__picam2.controls.AeEnable = True
         self.__picam2.controls.AwbEnable = True
-        self.__picam2.controls.AeConstraintMode = 2
+        self.__picam2.controls.AeConstraintMode = 0
         self.__picam2.controls.Saturation = 1.5
         self.__picam2.start()
 

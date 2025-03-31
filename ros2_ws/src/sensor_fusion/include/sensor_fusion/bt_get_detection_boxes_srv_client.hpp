@@ -10,12 +10,10 @@ class GetDetectionBoxesClient : public BT::RosActionNode<turtlebot_interfaces::a
 {
   public:
     GetDetectionBoxesClient(const std::string& name, const BT::NodeConfiguration& config, const BT::RosNodeParams& params)
-    : BT::RosActionNode<turtlebot_interfaces::action::DetGetBoxes>(name, config, [&params] {
-        BT::RosNodeParams updated_params = params;
-        updated_params.default_port_value = "detection_get_boxes";
-        return updated_params;
-      }())
-    {}
+    : BT::RosActionNode<turtlebot_interfaces::action::DetGetBoxes>(name, config, params)
+    {
+      BT::RosActionNode<turtlebot_interfaces::action::DetGetBoxes>::setActionName("detection_get_boxes");
+    }
 
     static BT::PortsList providedPorts()
     {
@@ -29,6 +27,8 @@ class GetDetectionBoxesClient : public BT::RosActionNode<turtlebot_interfaces::a
     BT::NodeStatus onResultReceived(const WrappedResult& wr) override;
 
     BT::NodeStatus onFeedback(const std::shared_ptr<const Feedback> feedback) override;
+
+    BT::NodeStatus onFailure(BT::ActionNodeErrorCode error) override;
 };
 
 #endif  // SENSOR_FUSION_BT_GET_DETECTION_BOXES_SRV_CLIENT_HPP_

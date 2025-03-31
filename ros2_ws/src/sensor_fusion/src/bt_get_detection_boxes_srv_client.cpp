@@ -37,6 +37,11 @@ BT::NodeStatus GetDetectionBoxesClient::onFeedback(const std::shared_ptr<const F
   return BT::NodeStatus::RUNNING;
 }
 
+BT::NodeStatus GetDetectionBoxesClient::onFailure(BT::ActionNodeErrorCode error)
+{
+  RCLCPP_ERROR(logger(), "GetDetectionBoxes service failed with error code %d", error);
+  return BT::NodeStatus::FAILURE;
+}
 
 // create plugin that can be loaded at run-time
 BT_REGISTER_ROS_NODES(factory, params)

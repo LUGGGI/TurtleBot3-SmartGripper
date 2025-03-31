@@ -93,7 +93,7 @@ class Scan2Position : public BT::StatefulActionNode
         BT::NodeStatus onRunning() override
         {
             // Wait for message of subscription
-            RCLCPP_DEBUG(node_->get_logger(), "Waiting for lidar scan message");
+            RCLCPP_DEBUG(node_->get_logger(), "=================================== Getting Lidar Scan ===================================");
             if (rclcpp::wait_for_message<sensor_msgs::msg::LaserScan>(scan_in, subscription_, context_, std::chrono::seconds(3)) == false) {
                 RCLCPP_ERROR(node_->get_logger(), "No lidar scan received!");
                 return BT::NodeStatus::FAILURE;
@@ -101,6 +101,9 @@ class Scan2Position : public BT::StatefulActionNode
 
             // get coordinates from the lidar scan
             get_coordinates_from_lidar_scan();
+
+            // print the coordinates for debug purposes
+            print_coordinates();
             
             // find the products in the coordinates
             find_products();
@@ -174,9 +177,9 @@ class Scan2Position : public BT::StatefulActionNode
             angle_max = scan_in.angle_max;
             angle_increment = scan_in.angle_increment;
 
-            RCLCPP_DEBUG(node_->get_logger(), "angle_min: %f;", angle_min);
-            RCLCPP_DEBUG(node_->get_logger(), "angle_max: %f;", angle_max);
-            RCLCPP_DEBUG(node_->get_logger(), "angle_increment: %f;", angle_increment);
+            // RCLCPP_DEBUG(node_->get_logger(), "angle_min: %f;", angle_min);
+            // RCLCPP_DEBUG(node_->get_logger(), "angle_max: %f;", angle_max);
+            // RCLCPP_DEBUG(node_->get_logger(), "angle_increment: %f;", angle_increment);
 
             x_coordinates.clear();
             y_coordinates.clear();
@@ -186,28 +189,37 @@ class Scan2Position : public BT::StatefulActionNode
             
             /// for debug printing purposes
             int valid_points_count = 0;
+
+            // get approximate start iterator for the last 35°
+            size_t start_i = scan_in.ranges.size() - (int) (ANGLE_THRESHOLD / angle_increment);
+            // reduce it a bit to make sure the last 35° are included
+            start_i -= 10;
             
 
             // copy the coordinates of the lidar scan into a vector
-            for (size_t i=0; i<scan_in.ranges.size(); ++i) {
+            for (size_t i=start_i; i<scan_in.ranges.size(); ++i) {
                 // skip nan values
                 if (std::isnan(scan_in.ranges[i])){
                     continue;
                 }
-                if (angle_min + i*angle_increment < ANGLE_THRESHOLD) {
-                    // copy the first 35° into a separate vector
-                    x_coordinates_begin.push_back(scan_in.ranges[i]*cos(angle_min + i*angle_increment) + X_OFFSET);
-                    y_coordinates_begin.push_back(scan_in.ranges[i]*sin(angle_min + i*angle_increment) + Y_OFFSET);
+                if (angle_min + i*angle_increment < angle_max - ANGLE_THRESHOLD) {
+                    continue;
                 }
-                else if (angle_min + i*angle_increment > angle_max - ANGLE_THRESHOLD) {
-                    // copy the last 35° into the begining of the vector
-                    x_coordinates.push_back(scan_in.ranges[i]*cos(angle_min + i*angle_increment) + X_OFFSET);
-                    y_coordinates.push_back(scan_in.ranges[i]*sin(angle_min + i*angle_increment) + Y_OFFSET);
-                }
+                // copy the last 35° into the begining of the vector
+                x_coordinates.push_back(scan_in.ranges[i]*cos(angle_min + i*angle_increment) + X_OFFSET);
+                y_coordinates.push_back(scan_in.ranges[i]*sin(angle_min + i*angle_increment) + Y_OFFSET);
                 ++valid_points_count;
             }
-            // copy the coordinates first 35° to the end of the vector, this way the product can be detected in the middle (between first and last values)
-            x_coordinates.insert(x_coordinates.end(), x_coordinates_begin.begin(), x_coordinates_begin.end());
+
+            for (size_t i=0; angle_min + i*angle_increment < ANGLE_THRESHOLD; ++i) {
+                // skip nan values
+                if (std::isnan(scan_in.ranges[i])){
+                    continue;
+                }
+                // copy the first 35° into the end of the vector, this way the product can be detected in the middle (between first and last values)
+                x_coordinates.push_back(scan_in.ranges[i]*cos(angle_min + i*angle_increment) + X_OFFSET);
+                y_coordinates.push_back(scan_in.ranges[i]*sin(angle_min + i*angle_increment) + Y_OFFSET);
+            }
         }
 
         void find_products() {
@@ -282,6 +294,7 @@ class Scan2Position : public BT::StatefulActionNode
 
                 // calculate the y position of the product center
                 float position_y = (y_coordinates[i+1] + y_coordinates[i+found_second_edge_at]) / 2;
+                
 
                 if (number_of_products_detected >= products_positions.size()) {
                     products_positions.push_back(std::vector<ProductPosition>());
@@ -343,7 +356,7 @@ class Scan2Position : public BT::StatefulActionNode
 
                 // add the median position to the message
                 product_positions_msg.positions.push_back(createPoint(mean_X, mean_Y, detection_height_));
-                RCLCPP_INFO(node_->get_logger(), "Product detected at x: %.4f, y: %.4f, z: %4f; outliers: %d", mean_X, mean_Y, detection_height_, number_of_outliers);
+                RCLCPP_INFO(node_->get_logger(), "Product detected at x: %.4f, y: %.4f, z: %.2f; outliers: %d from %ld", mean_X, mean_Y, detection_height_, number_of_outliers, product_positions.size()+number_of_outliers);
             }
             product_positions_msg.num_positions = products_positions.size();
             return product_positions_msg;
@@ -356,6 +369,14 @@ class Scan2Position : public BT::StatefulActionNode
             point.y = y;
             point.z = z;
             return point;
+        }
+
+
+        void print_coordinates() {
+            RCLCPP_DEBUG(node_->get_logger(), "Coordinates:");
+            for (size_t i=0; i<x_coordinates.size(); ++i) {
+                RCLCPP_DEBUG(node_->get_logger(), "Point %3ld: (%.4f, %.4f)", i, x_coordinates[i], y_coordinates[i]);
+            }
         }
 };
     
