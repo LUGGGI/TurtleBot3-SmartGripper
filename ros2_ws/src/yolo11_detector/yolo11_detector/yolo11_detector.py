@@ -1,4 +1,5 @@
 import time
+import os
 from os import environ
 import json
 
@@ -15,7 +16,15 @@ from turtlebot_interfaces.action import DetGetBoxes
 from turtlebot_interfaces.msg import DetectionBox
 from std_srvs.srv import SetBool
 
+from .logger import log
+
+# yolo models
+PATH_TO_MODEL = "/home/" + environ['USER'] + "/TurtleBot/ros2_ws/src/yolo11_detector/yolo11_detector/"
 MODEL = "model_v4n_ncnn_model"
+
+# enable Model testing
+MODEL_TESTING = True
+
 # Picamera2
 PICAMERA2_FOUND = False
 try:
@@ -106,8 +115,8 @@ class ObjectDetector(Node):
         self.capture_image = capture_image
         self.publish_image = publish_image
       
-
-        self.detection_model = YOLO("/home/" + environ['USER'] + "/TurtleBot/ros2_ws/src/yolo11_detector/yolo11_detector/" + MODEL, task='detect')
+        self.detection_model = None
+        self.set_model(PATH_TO_MODEL + MODEL)
 
         self.action_server = ActionServer(
             self,
@@ -119,8 +128,16 @@ class ObjectDetector(Node):
             self.image_subscriber = ImageSubscriber()
 
         self.get_logger().info("Yolo11Detector initiated")
-        # time.sleep(20)
-        # self.detect(with_test_img=True)
+
+    def set_model(self, model_path: str):
+        '''Set the model to be used for detection.'''
+        self.get_logger().info(f"Setting model to {model_path}...")
+        self.detection_model = YOLO(model_path, task='detect')
+
+    def test_model(self):
+        '''Test the model with a sample image.'''
+        self.get_logger().info("Testing model...")
+        self.detect(image="/home/" + environ['USER'] +"/TurtleBot/image2.png")
 
 
     def det_get_boxes_callback(self, goal_handle: ServerGoalHandle):
@@ -138,17 +155,17 @@ class ObjectDetector(Node):
         return result
 
 
-    def detect(self, with_test_img=False) -> str:
+    def detect(self, image=None) -> str:
         '''Detect objects in an image.
         
         Args:
             with_publisher: Whether to publish the annotated image.
-            
+            image: The image to be detected. If None, the image will be captured from the camera or subscriber.
         Returns:
             The detection result in JSON format. (empty string if error)
         '''
-        if with_test_img:
-            frame = "/home/" + environ['USER'] +"/TurtleBot/image2.png"
+        if image:
+            frame = image
         else:
             if self.capture_image:
                 frame = self.capture_image.capture_image()
@@ -232,14 +249,57 @@ class ImageSubscriber(Node):
         self.frame = cv_bridge.compressed_imgmsg_to_cv2(msg)
         self.get_logger().info("Received image.")
 
-def signal_handler(sig, frame):
-    print("Shutting down")
-    rclpy.shutdown()
+class DetectorTester:
+    def __init__(self):
+        self.detector = ObjectDetector()
+        self.logger = log
+
+        self.images_dir = "/home/ros/Pictures/blurry.v9i.yolov11/test/images/"
+
+    def test_detection(self, model=MODEL):
+        self.logger.info("Testing detection for model: " + model)
+        self.logger.info("####################################################################################################")
+        
+        # set the model 
+        self.detector.set_model(PATH_TO_MODEL + model)
+        # test the model with a sample image
+        self.detector.test_model()
+
+        # get a list of images in directory
+        image_files = [f for f in os.listdir(self.images_dir) if f.endswith(('.png', '.jpg', '.jpeg'))]
+
+        # detect objects in each image
+        for image_file in image_files:
+            image_path = os.path.join(self.images_dir, image_file)
+            
+            # detect objects in the image
+            start_time = time.time()
+            result = self.detector.convert_to_detection_boxes(self.detector.detect(image=image_path))
+            end_time = time.time()
+            elapsed_time_ms = int((end_time - start_time) * 1000)
+            
+            box_names_and_confidences = ""
+            for box in result.boxes:
+                box_names_and_confidences += f"{box.name}, {box.confidence:.2f}, "
+
+            self.logger.info(f"{str(image_file.split('.')[0])}, {result.num_boxes}, {elapsed_time_ms}, {box_names_and_confidences}") 
 
 def main():
     print('Hi from yolo11_detector.')
     rclpy.init()
     # signal.signal(signal.SIGINT, signal_handler)
+
+    if MODEL_TESTING:
+        tester = DetectorTester()
+        tester.test_detection(model="model_v1s_ncnn_model")
+        tester.test_detection(model="model_v1n_ncnn_model")
+        tester.test_detection(model="model_v2s_ncnn_model")
+        tester.test_detection(model="model_v2n_ncnn_model")
+        tester.test_detection(model="model_v3s_ncnn_model")
+        tester.test_detection(model="model_v3n_ncnn_model")
+        tester.test_detection(model="model_v4s_ncnn_model")
+        tester.test_detection(model="model_v4n_ncnn_model")
+        return
 
     if PICAMERA2_FOUND:
         capture_image = CaptureImage()
