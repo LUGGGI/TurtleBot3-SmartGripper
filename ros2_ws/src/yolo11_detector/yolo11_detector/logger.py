@@ -43,7 +43,7 @@ log_level: str = parser.parse_args().log
 log_formatter_file = logging.Formatter("%(message)s")
 
 # Setup File handler, change mode tp 'a' to keep the log after relaunch
-file_handler = logging.FileHandler(log_file_path, mode='w')
+file_handler = logging.FileHandler(log_file_path, mode='a')
 file_handler.setFormatter(log_formatter_file)
 file_handler.setLevel(LEVEL_FILE)
 

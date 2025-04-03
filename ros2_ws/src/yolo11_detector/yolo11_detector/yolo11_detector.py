@@ -4,6 +4,7 @@ from os import environ
 import json
 
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.action import ActionServer
 from rclpy.action.server import ServerGoalHandle
@@ -115,7 +116,7 @@ class ObjectDetector(Node):
         self.capture_image = capture_image
         self.publish_image = publish_image
       
-        self.detection_model = None
+        self.detection_model: YOLO = None
         self.set_model(PATH_TO_MODEL + MODEL)
 
         self.action_server = ActionServer(
@@ -254,14 +255,16 @@ class DetectorTester:
         self.detector = ObjectDetector()
         self.logger = log
 
+        self.model = environ["YOLO_MODEL"]
+
         self.images_dir = "/home/ros/Pictures/blurry.v9i.yolov11/test/images/"
 
-    def test_detection(self, model=MODEL):
-        self.logger.info("Testing detection for model: " + model)
+    def test_detection(self):
+        self.logger.info("Testing detection for model: " + self.model)
         self.logger.info("####################################################################################################")
         
         # set the model 
-        self.detector.set_model(PATH_TO_MODEL + model)
+        self.detector.set_model(PATH_TO_MODEL + self.model)
         # test the model with a sample image
         self.detector.test_model()
 
@@ -284,39 +287,35 @@ class DetectorTester:
 
             self.logger.info(f"{str(image_file.split('.')[0])}, {result.num_boxes}, {elapsed_time_ms}, {box_names_and_confidences}") 
 
-def main():
+def main(args=None):
     print('Hi from yolo11_detector.')
-    rclpy.init()
+    rclpy.init(args=args)
     # signal.signal(signal.SIGINT, signal_handler)
+    try:
+        if MODEL_TESTING:
+            tester = DetectorTester()
+            tester.test_detection()
 
-    if MODEL_TESTING:
-        tester = DetectorTester()
-        tester.test_detection(model="model_v1s_ncnn_model")
-        tester.test_detection(model="model_v1n_ncnn_model")
-        tester.test_detection(model="model_v2s_ncnn_model")
-        tester.test_detection(model="model_v2n_ncnn_model")
-        tester.test_detection(model="model_v3s_ncnn_model")
-        tester.test_detection(model="model_v3n_ncnn_model")
-        tester.test_detection(model="model_v4s_ncnn_model")
-        tester.test_detection(model="model_v4n_ncnn_model")
-        return
+            return
 
-    if PICAMERA2_FOUND:
-        capture_image = CaptureImage()
-    else:
-        capture_image = None
-    
-    publish_image = None
-    publish_image = PublishImage(capture_image)
-    object_detector = ObjectDetector(capture_image, publish_image)
+        if PICAMERA2_FOUND:
+            capture_image = CaptureImage()
+        else:
+            capture_image = None
+        
+        publish_image = None
+        publish_image = PublishImage(capture_image)
+        object_detector = ObjectDetector(capture_image, publish_image)
 
-    executor = rclpy.executors.MultiThreadedExecutor()
-    executor.add_node(object_detector)
-    if publish_image:
-        executor.add_node(publish_image)
-    executor.spin()
+        executor = rclpy.executors.MultiThreadedExecutor()
+        executor.add_node(object_detector)
+        if publish_image:
+            executor.add_node(publish_image)
+        executor.spin()
+    except (KeyboardInterrupt, ExternalShutdownException):
+        print("Shutting down...")
+        rclpy.shutdown()
 
-    rclpy.shutdown()
 
 
 if __name__ == '__main__':
