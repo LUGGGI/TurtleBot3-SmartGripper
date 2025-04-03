@@ -20,7 +20,7 @@ from std_srvs.srv import SetBool
 from .logger import log
 
 # yolo models
-PATH_TO_MODEL = "/home/" + environ['USER'] + "/TurtleBot/ros2_ws/src/yolo11_detector/yolo11_detector/"
+PATH_TO_MODEL = environ['HOME'] + "/TurtleBot/ros2_ws/src/yolo11_detector/yolo11_detector/"
 MODEL = "model_v4n_ncnn_model"
 
 # enable Model testing
@@ -257,7 +257,7 @@ class DetectorTester:
 
         self.model = environ["YOLO_MODEL"]
 
-        self.images_dir = "/home/ros/Pictures/blurry.v9i.yolov11/test/images/"
+        self.images_dir = environ['HOME'] + "/images/"
 
     def test_detection(self):
         self.logger.info("Testing detection for model: " + self.model)
