@@ -37,6 +37,14 @@ add a sybolic link to the configured launch file to the `turtlebot3_manipulation
 ln -s ~/TurtleBot/config/navigation2_minifactory.launch.py ~/turtlebot3_ws/src/turtlebot3_manipulation/turtlebot3_manipulation_navigation2/launch/
 ```
 
+## Get custom manipulation config
+
+add a sybolic link to the configured launch file to the `turtlebot3_manipulation_moveit_config` package and recompile it
+
+```bash
+ln -s ~/TurtleBot/config/move_group_minifactory.launch.py ~/turtlebot3_ws/src/turtlebot3_manipulation/turtlebot3_manipulation_moveit_config/launch/
+```
+
 ## Install autorun for nodes
 
 The service files for that can be found in the services folder. To install them run the `install_services.sh ` script (in the scripts folder) from the repository base (`TurtleBot/`)
@@ -70,6 +78,14 @@ cd ~/TurtleBot/ros2_ws && colcon build --symlink-install --cmake-args -DBUILD_NO
 
 # Nodes to run
 
+## Run options
+
+Running with debug output
+
+```bash
+ --ros-args --log-level DEBUG --log-level rcl:=INFO --log-level rmw_fastrtps_cpp:=INFO
+```
+
 ## Control all at once with scripts
 
 ```bash
@@ -84,6 +100,8 @@ cd ~/TurtleBot; sudo ./scripts/shutdown.sh
 ```bash
 ros2 launch turtlebot3_manipulation_bringup hardware.launch.py
 ```
+
+## Teleop
 
 ```bash
 ros2 launch turtlebot3_manipulation_moveit_config servo.launch.py
@@ -105,19 +123,13 @@ ros2 run nav2_map_server map_saver_cli -f ~/map
 ## Navigation
 
 ```bash
-ros2 launch turtlebot3_manipulation_navigation2 navigation2.launch.py map_yaml_file:=$HOME/TurtleBot/map.yaml start_rviz:=true
+ros2 launch turtlebot3_manipulation_navigation2 navigation2.launch.py map_yaml_file:=$HOME/TurtleBot/map_mf.yaml start_rviz:=true
 ```
 
 with keepout and specialized config:
 
 ```bash
-ros2 launch turtlebot3_manipulation_navigation2 navigation2_minifactory.launch.py map_yaml_file:=$HOME/TurtleBot/maps/map_home.yaml keepout_mask_file:=$HOME/TurtleBot/maps/map_home_keepout.yaml start_rviz:=false
-```
-
-connection node:
-
-```bash
-ros2 run turtlebot3_navigator turtlebot3_navigator 
+ros2 launch turtlebot3_manipulation_navigation2 navigation2_minifactory.launch.py map_yaml_file:=$HOME/TurtleBot/maps/map_mf.yaml keepout_mask_file:=$HOME/TurtleBot/maps/map_mf_keepout.yaml start_rviz:=false
 ```
 
 ## MoveIt (arm planer)
@@ -126,20 +138,74 @@ ros2 run turtlebot3_navigator turtlebot3_navigator
 ros2 launch turtlebot3_manipulation_moveit_config moveit_core.launch.py
 ```
 
-without rziv:
+without rziv and specialized config:
 
 ```bash
-ros2 launch turtlebot3_manipulation_moveit_config move_group.launch.py
+ros2 launch turtlebot3_manipulation_moveit_config move_group_minifactory.launch.py
 ```
 
-## Object detection
+## Object detection and Image publishing
 
 ```bash
 ros2 run yolo11_detector yolo11_detector
 ```
 
+view images
+
+```bash
+ros2 run rqt_image_view rqt_image_view --ros-args --remap _image_transport:=compressed
+```
+
+enable or disable raw image publishing
+
+```bash
+ros2 service call /image_raw_pub/control std_srvs/srv/SetBool "{data: true}"
+ros2 service call /image_raw_pub/control std_srvs/srv/SetBool "{data: false}"
+```
+
 ## Program (Behavior Tree Executor)
+
+```bash
+ros2 run bt_execution_server bt_execution_server --ros-args --log-level rcl:=INFO --log-level rmw_fastrtps_cpp:=INFO --log-level INFO
+```
+
+the ros-args are not needed, can set the last info to DEBUG to get more logging
+
+# Running the system with default config
+
+In the default config, all systems except the navigation are autostarted on the turtlebot3.
+To get navigation start the following on the remote pc:
+
+```bash
+ros2 launch turtlebot3_manipulation_navigation2 navigation2_minifactory.launch.py map_yaml_file:=$HOME/TurtleBot/maps/map_mf.yaml keepout_mask_file:=$HOME/TurtleBot/maps/map_mf_keepout.yaml start_rviz:=false
+```
+
+The run the program:
 
 ```bash
 ros2 run bt_execution_server bt_execution_server
 ```
+
+## Visualizations
+
+For watching the program start RViz 2 and load the navigation config (`~/turtlebot3 ws/install/turtlebot3_manipulation_navigation2/share/turtlebot3_manipulation_navigation2/rviz/navigation2.rviz`):
+
+```bash
+ros2 run rviz2 rviz2
+```
+
+For seeing detection images run rqt_image_view
+
+```bash
+ros2 run rqt_image_view rqt_image_view --ros-args --remap _image_transport:=compressed
+```
+
+Groot2 (see behavior tree): Find executable under `~/Groot2/bin` open `~/TurtleBot/groot_turtlebot.btproj` and see in my_tree the MainTree
+
+
+The default program will do the following steps:
+
+* Start from start, robot has to be placed there
+* Pick RED Product from facotry on the right side and transport to factory on the left side
+* Transport WHITE product from left to right factory
+* Return to start and stop program

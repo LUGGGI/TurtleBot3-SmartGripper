@@ -124,3 +124,10 @@ Network has to be in bridge mode
 ```
 ssh ubuntu@ubuntu sudo -S ./shutdown.sh
 ```
+
+
+
+```
+terminate called after throwing an instance of 'std::future_error'
+  what():  std::future_error: Promise already satisfied
+```
