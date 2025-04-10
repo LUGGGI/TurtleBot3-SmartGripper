@@ -1,0 +1,10 @@
+# Action to navigate to a pose
+
+# Request
+geometry_msgs/Pose pose
+---
+# Result
+string result_msg
+---
+# Feedback
+string feedback_msg

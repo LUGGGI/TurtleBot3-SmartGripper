@@ -1,15 +1,3 @@
-# Commands for ROS
-
-## Simulation
-
-Default commands find in [tutorial](https://emanual.robotis.com/docs/en/platform/turtlebot3/simulation/)
-
-| Explenation                                      | command                                             |
-| ------------------------------------------------ | --------------------------------------------------- |
-| Slow down physics updater for better performance | gz physics -s 0.01                                  |
-| Launch custom file                               | roslaunch ~/.../.../.../launch_file                 |
-| Launch house world                               | roslaunch turtlebot3_gazebo turtlebot3_house.launch |
-
 # Setup
 
 * Chose a ROS version (Kinetic, Noetic, Humble etc.) and follow PC setup in [guide](https://emanual.robotis.com/docs/en/platform/turtlebot3/quick-start/)
@@ -209,3 +197,4 @@ The default program will do the following steps:
 * Pick RED Product from facotry on the right side and transport to factory on the left side
 * Transport WHITE product from left to right factory
 * Return to start and stop program
+

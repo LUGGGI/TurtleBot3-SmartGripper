@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root BTCPP_format="4"
+      main_tree_to_execute="TestTree">
+  <BehaviorTree ID="MainTree">
+    <Sequence>
+      <Repeat num_cycles="1">
+        <Sequence>
+          <ParallelAll max_failures="1">
+            <MoveArmToHome/>
+            <GripperOpen/>
+          </ParallelAll>
+          <Sleep msec="2000"/>
+          <CreatePoint point="{point}"
+                       z="0.28"
+                       y="0.0"
+                       x="0.25"/>
+          <MoveArmToPosition goal_point="{point}"/>
+          <Sleep msec="2000"/>
+          <GripperClose/>
+        </Sequence>
+      </Repeat>
+      <AlwaysFailure/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="OpenClose">
+    <Sequence>
+      <GripperClose/>
+      <Sleep msec="1000"/>
+      <GripperOpen/>
+      <Sleep msec="1000"/>
+      <GripperOpen/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="ReceiveMove">
+    <Sequence name="root_sequence">
+      <RetryUntilSuccessful num_attempts="20">
+        <Delay delay_msec="1000">
+          <SubscribePoint point="{position}"
+                          topic_name="/product_position"/>
+        </Delay>
+      </RetryUntilSuccessful>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="TestTree">
+    <Sequence>
+      <Script code="product_position := &apos;0.4;0.0;0.18&apos;"/>
+      <ArmIsPositionReachable goal_point="{product_position}"
+                              max_reach="0.350000"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="TestTree2">
+    <AlwaysSuccess/>
+  </BehaviorTree>
+
+  <!-- Description of Node Models (used by Groot) -->
+  <TreeNodesModel>
+    <Condition ID="ArmIsPositionReachable">
+      <input_port name="goal_point"
+                  default="{product_position}"
+                  type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to check if it is reachable</input_port>
+      <input_port name="max_reach"
+                  default="0.350000"
+                  type="double">The max reach of the arm in meters</input_port>
+    </Condition>
+    <Action ID="CreatePoint">
+      <output_port name="point"
+                   type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was created</output_port>
+      <input_port name="z"
+                  type="float">The z position of the point</input_port>
+      <input_port name="y"
+                  type="float">The y position of the point</input_port>
+      <input_port name="x"
+                  type="float">The x position of the point</input_port>
+    </Action>
+    <Action ID="GripperClose"/>
+    <Action ID="GripperOpen"/>
+    <Action ID="MoveArmToHome"/>
+    <Action ID="MoveArmToPosition">
+      <input_port name="goal_point"
+                  type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The goal point to move the arm to</input_port>
+    </Action>
+    <Condition ID="SubscribePoint">
+      <output_port name="point"
+                   type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was received from the topic</output_port>
+      <input_port name="topic_name"
+                  type="std::string">The topic to subscribe to</input_port>
+    </Condition>
+  </TreeNodesModel>
+
+</root>

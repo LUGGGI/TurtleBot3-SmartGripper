@@ -1,0 +1,7 @@
+<root BTCPP_format="4">
+    <TreeNodesModel>
+        <Action ID="PortLogger">
+            <input_port name="message" type="BT::AnyTypeAllowed">The message to log</input_port>
+        </Action>
+    </TreeNodesModel>
+</root>

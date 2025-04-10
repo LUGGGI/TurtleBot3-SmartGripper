@@ -1,0 +1,13 @@
+[Unit]
+After=network-online.target
+Description=Starts the yolo11_detector node
+
+[Service]
+User=ubuntu
+Group=ubuntu
+ExecStart=/usr/bin/env bash -c 'source $HOME/TurtleBot/setup.bash; ros2 run yolo11_detector yolo11_detector;'
+RemainAfterExit=no
+KillSignal=SIGINT
+
+[Install]
+WantedBy=default.target

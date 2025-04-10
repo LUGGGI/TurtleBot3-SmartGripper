@@ -1,0 +1,10 @@
+[Unit]
+Description=Monitor and restart turtlebot-bringup
+After=multi-user.target
+
+[Service]
+ExecStart=/usr/bin/bash /home/ubuntu/TurtleBot/scripts/turtlebot-bringup-monitor.sh
+Type=simple
+
+[Install]
+WantedBy=multi-user.target

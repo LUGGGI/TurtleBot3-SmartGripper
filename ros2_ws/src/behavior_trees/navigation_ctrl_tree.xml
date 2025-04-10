@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root BTCPP_format="4"
+      main_tree_to_execute="TestTree2">
+  <BehaviorTree ID="MainTree">
+    <Sequence name="root_sequence">
+      <NavCmdSetInitPosition x="0.15"
+                             y="0"
+                             orientation=""/>
+      <NavCmdGoToPose x="2.44"
+                      y="-0.05"
+                      orientation=""/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Minifactory">
+    <Sequence name="root_sequence">
+      <NavCmdSetInitPosition x="0.15"
+                             y="0"
+                             orientation="0"/>
+      <Sleep msec="3000"/>
+      <NavCmdGoToPose x="0.70"
+                      y="-0.09"
+                      orientation="0"/>
+      <AlwaysFailure/>
+      <NavCmdGoToPose x="0.70"
+                      y="-0.29"
+                      orientation="0"/>
+      <NavCmdGoToPose x="1.10"
+                      y="-2.42"
+                      orientation="0"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="TestTree">
+    <AlwaysSuccess/>
+  </BehaviorTree>
+
+  <BehaviorTree ID="TestTree2">
+    <AlwaysSuccess/>
+  </BehaviorTree>
+
+  <!-- Description of Node Models (used by Groot) -->
+  <TreeNodesModel>
+    <Action ID="NavCmdGoToPose">
+      <input_port name="x"
+                  type="double">The x position of the initial pose</input_port>
+      <input_port name="y"
+                  type="double">The y position of the initial pose</input_port>
+      <input_port name="orientation"
+                  type="double">The orientation of the initial pose in degrees</input_port>
+    </Action>
+    <Action ID="NavCmdSetInitPosition">
+      <input_port name="x"
+                  type="double">The x position of the initial pose</input_port>
+      <input_port name="y"
+                  type="double">The y position of the initial pose</input_port>
+      <input_port name="orientation"
+                  type="double">The orientation of the initial pose in degrees</input_port>
+    </Action>
+  </TreeNodesModel>
+
+</root>
