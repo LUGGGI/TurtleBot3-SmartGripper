@@ -184,7 +184,7 @@
           </Sequence>
         </RetryUntilSuccessful>
       </Fallback>
-      <ForceSuccess>
+      <ForceSuccess _skipIf="true">
         <SFDetectionBoxesClient name="LoadModel"
                                 detection_boxes="{load_model}"/>
       </ForceSuccess>
@@ -196,9 +196,8 @@
       <Sequence name="Init">
         <SubTree ID="PosesMF"
                  _autoremap="true"/>
-        <Script code="current_order := 2"/>
-        <SubTree ID="InitRobot"
-                 _skipIf="true"/>
+        <Script code="current_order := 1"/>
+        <SubTree ID="InitRobot"/>
       </Sequence>
       <KeepRunningUntilFailure>
         <Sequence name="FulfillOrder">
@@ -206,13 +205,13 @@
             <PortLogger name="CurrentOrderNumber"
                         message="{current_order}"/>
             <Script name="Order0"
-                    code="product_color:=&apos;BLUE&apos;;&#10;pickup_pose := pickup_pose1;&#10;place_pose := place_pose2;&#10;pickup_yaw := pose1_yaw;&#10;pickup_yaw_bw := pose1_yaw_bw;&#10;place_yaw := pose2_yaw;&#10;place_yaw_bw := pose2_yaw_bw"
+                    code="product_color:=&apos;BLUE&apos;;&#10;pickup_pose := pickup_pose1;&#10;place_pose := place_pose2;&#10;pickup_yaw := pose1_yaw;&#10;pickup_yaw_bw := pose1_yaw_bw;&#10;pick_bw := 0.2;&#10;place_yaw := pose2_yaw;&#10;place_yaw_bw := pose2_yaw_bw;&#10;place_bw := 0.20"
                     _skipIf="current_order != 0"/>
             <Script name="Order1"
-                    code="product_color:=&apos;RED&apos;;&#10;pickup_pose := pickup_pose1;&#10;place_pose := place_pose2;&#10;pickup_yaw := yaw_r;&#10;pickup_yaw_bw := yaw_l;&#10;place_yaw := yaw_l;&#10;place_yaw_bw := yaw_r"
+                    code="product_color:=&apos;RED&apos;;&#10;pickup_pose := pickup_pose1;&#10;place_pose := place_pose2;&#10;pickup_yaw := yaw_r;&#10;pickup_yaw_bw := yaw_l;&#10;pick_bw := 0.2;&#10;place_yaw := yaw_l;&#10;place_yaw_bw := yaw_r;&#10;place_bw := 0.20"
                     _skipIf="current_order != 1"/>
             <Script name="Order2"
-                    code="product_color:=&apos;WHITE&apos;;&#10;pickup_pose := pickup_pose2;&#10;place_pose := place_pose1_2;&#10;pickup_yaw := yaw_l;&#10;pickup_yaw_bw := yaw_l;&#10;place_yaw := yaw_l;&#10;place_yaw_bw := yaw_r"
+                    code="product_color:=&apos;WHITE&apos;;&#10;pickup_pose := pickup_pose2;&#10;place_pose := place_pose1_2;&#10;pickup_yaw := yaw_l;&#10;pickup_yaw_bw := yaw_l;&#10;pick_bw := 0.20;&#10;place_yaw := yaw_l;&#10;place_yaw_bw := yaw_r;&#10;place_bw := 0.2"
                     _skipIf="current_order != 2"/>
             <Script code="current_order += 1"/>
             <PortLogger name="ProductColor"
@@ -227,8 +226,8 @@
             <SubTree ID="PickProduct"
                      product_color="{product_color}"/>
             <SubTree ID="BackUpAndTurn"
-                     distance="0.2"
-                     turn_yaw="0"/>
+                     distance="{pick_bw}"
+                     turn_yaw="{pickup_yaw_bw}"/>
           </Sequence>
           <Sequence name="PlaceProduct">
             <SubTree ID="GoToPoseAndArmReach"
@@ -238,11 +237,11 @@
                      product_color="BLUE"/>
             <SubTree ID="PlaceProduct"/>
             <SubTree ID="BackUpAndTurn"
-                     distance="0.2"
-                     turn_yaw="0"/>
+                     distance="{place_bw}"
+                     turn_yaw="{place_yaw_bw}"/>
           </Sequence>
           <SubTree ID="GoToStart"
-                   _skipIf="true"/>
+                   _skipIf="current_order != 3"/>
         </Sequence>
       </KeepRunningUntilFailure>
     </Sequence>

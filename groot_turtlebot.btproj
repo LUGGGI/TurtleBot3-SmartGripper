@@ -72,6 +72,9 @@
         <Action ID="NavCmdGoToPose">
             <input_port name="pose" default="{pose}" type="std::string">The x, y, and yaw of the goal pose, separated by semicolons</input_port>
         </Action>
+        <Action ID="NavCmdKeepoutToggle">
+            <input_port name="enable" default="true" type="bool">true to enable the keepout zone, false to disable</input_port>
+        </Action>
         <Condition ID="NavCmdSetInitPose">
             <input_port name="x" default="0.150000" type="double">The x position of the initial pose</input_port>
             <input_port name="y" default="0.000000" type="double">The y position of the initial pose</input_port>
