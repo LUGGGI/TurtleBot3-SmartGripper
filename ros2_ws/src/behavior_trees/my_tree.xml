@@ -242,6 +242,7 @@
           </Sequence>
           <SubTree ID="GoToStart"
                    _skipIf="current_order != 3"/>
+          <AlwaysFailure _skipIf="current_order != 3"/>
         </Sequence>
       </KeepRunningUntilFailure>
     </Sequence>
