@@ -46,8 +46,8 @@ cd ~/TurtleBot; sudo ./scripts/install_services.sh
 Clone code (should be directly in home dir):
 
 ```bash
-cd ~/
-git clone https://github.tik.uni-stuttgart.de/IAS-MiniFactory/TurtleBot.git
+cd ~/ && git clone https://github.tik.uni-stuttgart.de/IAS-MiniFactory/TurtleBot.git
+cd ~/TurtleBot/ros2_ws/src/ && rmdir BehaviorTree.ROS2/ && git clone -b humble https://github.com/BehaviorTree/BehaviorTree.ROS2.git
 ```
 
 Compile the normal way (only the plugin version), second command for low power environments:
@@ -63,6 +63,8 @@ To also compile the version that gives a simple executable (2. command turns plu
 cd ~/TurtleBot/ros2_ws && colcon build --symlink-install --cmake-args -DBUILD_NON_PLUGIN=ON 
 cd ~/TurtleBot/ros2_ws && colcon build --symlink-install --cmake-args -DBUILD_NON_PLUGIN=ON  -DBUILD_PLUGIN=OFF
 ```
+
+*Development tools might need to be installed (might show up as ament_cmake missing):* `sudo apt install ros-dev-tools && source /opt/ros/humble/setup.bash`
 
 # Nodes to run
 
