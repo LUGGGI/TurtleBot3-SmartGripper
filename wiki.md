@@ -66,6 +66,12 @@ cd ~/TurtleBot/ros2_ws && colcon build --symlink-install --cmake-args -DBUILD_NO
 
 *Development tools might need to be installed (might show up as ament_cmake missing):* `sudo apt install ros-dev-tools && source /opt/ros/humble/setup.bash`
 
+Add custom setup.bash to .bashrc
+
+```bash
+echo 'source "$HOME"/TurtleBot/setup.bash' >> "$HOME"/.bashrc
+```
+
 # Nodes to run
 
 ## Run options
