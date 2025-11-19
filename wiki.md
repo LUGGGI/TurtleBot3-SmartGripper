@@ -16,7 +16,7 @@ Clone and build the [nav2_costmap_filters_demo](https://github.com/ros-navigatio
 
 ```bash
 cd ~/turtlebot3_ws/src/; git clone -b humble https://github.com/ros-navigation/navigation2_tutorials.git
-cd ~/turtlebot3_ws/; colcon build --symlink-install --packages-select nav2_costmap_filters_demo --parallel-workers 1
+cd ~/turtlebot3_ws/; colcon build --symlink-install --packages-select nav2_costmap_filters_demo --executor sequential
 ```
 
 add a sybolic link to the configured launch file to the `turtlebot3_manipulation_navigation2` package and recompile it
@@ -54,7 +54,7 @@ Compile the normal way (only the plugin version), second command for low power e
 
 ```bash
 cd ~/TurtleBot/ros2_ws && colcon build --symlink-install
-cd ~/TurtleBot/ros2_ws && colcon build --symlink-install --parallel-workers 1
+cd ~/TurtleBot/ros2_ws && colcon build --symlink-install --executor sequential
 ```
 
 To also compile the version that gives a simple executable (2. command turns plugin version off):
