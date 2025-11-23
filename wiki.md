@@ -16,7 +16,7 @@ Clone and build the [nav2_costmap_filters_demo](https://github.com/ros-navigatio
 
 ```bash
 cd ~/turtlebot3_ws/src/; git clone -b humble https://github.com/ros-navigation/navigation2_tutorials.git
-cd ~/turtlebot3_ws/; colcon build --symlink-install --packages-select nav2_costmap_filters_demo --parallel-workers 1
+cd ~/turtlebot3_ws/; colcon build --symlink-install --packages-select nav2_costmap_filters_demo --executor sequential
 ```
 
 add a sybolic link to the configured launch file to the `turtlebot3_manipulation_navigation2` package and recompile it
@@ -46,15 +46,15 @@ cd ~/TurtleBot; sudo ./scripts/install_services.sh
 Clone code (should be directly in home dir):
 
 ```bash
-cd ~/
-git clone https://github.tik.uni-stuttgart.de/IAS-MiniFactory/TurtleBot.git
+cd ~/ && git clone https://github.tik.uni-stuttgart.de/IAS-MiniFactory/TurtleBot.git
+cd ~/TurtleBot/ros2_ws/src/ && rmdir BehaviorTree.ROS2/ && git clone -b humble https://github.com/BehaviorTree/BehaviorTree.ROS2.git
 ```
 
 Compile the normal way (only the plugin version), second command for low power environments:
 
 ```bash
 cd ~/TurtleBot/ros2_ws && colcon build --symlink-install
-cd ~/TurtleBot/ros2_ws && colcon build --symlink-install --parallel-workers 1
+cd ~/TurtleBot/ros2_ws && colcon build --symlink-install --executor sequential
 ```
 
 To also compile the version that gives a simple executable (2. command turns plugin version off):
@@ -62,6 +62,14 @@ To also compile the version that gives a simple executable (2. command turns plu
 ```bash
 cd ~/TurtleBot/ros2_ws && colcon build --symlink-install --cmake-args -DBUILD_NON_PLUGIN=ON 
 cd ~/TurtleBot/ros2_ws && colcon build --symlink-install --cmake-args -DBUILD_NON_PLUGIN=ON  -DBUILD_PLUGIN=OFF
+```
+
+*Development tools might need to be installed (might show up as ament_cmake missing):* `sudo apt install ros-dev-tools && source /opt/ros/humble/setup.bash`
+
+Add custom setup.bash to .bashrc
+
+```bash
+echo 'source "$HOME"/TurtleBot/setup.bash' >> "$HOME"/.bashrc
 ```
 
 # Nodes to run
