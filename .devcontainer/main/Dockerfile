@@ -1,0 +1,95 @@
+# Base build stage
+FROM ros:humble as base
+ARG USERNAME=USERNAME
+ARG USER_UID=1000
+ARG USER_GID=$USER_UID
+
+# Delete user if it exists in container (e.g Ubuntu Noble: ubuntu)
+RUN if id -u $USER_UID ; then userdel `id -un $USER_UID` ; fi
+
+# Create the user
+RUN groupadd --gid $USER_GID $USERNAME \
+    && useradd --uid $USER_UID --gid $USER_GID -m $USERNAME \
+    #
+    # [Optional] Add sudo support. Omit if you don't need to install software after connecting.
+    && apt update \
+    && apt install -y sudo \
+    && echo $USERNAME ALL=\(root\) NOPASSWD:ALL > /etc/sudoers.d/$USERNAME \
+    && chmod 0440 /etc/sudoers.d/$USERNAME
+
+# Install deps
+RUN apt update && apt upgrade -y
+RUN apt install -y python3-pip
+
+
+# Main turtlebot build stage
+FROM base
+RUN apt update && apt upgrade -y
+
+RUN apt install -y ros-humble-cartographer \
+    ros-humble-cartographer-ros
+
+RUN apt install -y ros-humble-navigation2 \
+    ros-humble-nav2-bringup
+
+RUN apt install -y python3-colcon-common-extensions
+
+RUN apt install -y ros-humble-dynamixel-sdk \
+    ros-humble-ros2-control \
+    ros-humble-ros2-controllers \
+    ros-humble-gripper-controllers \
+    ros-humble-moveit*
+
+RUN apt install -y ros-humble-rqt-image-view
+
+# Able to run Groot2 as AppImage
+RUN apt install -y libfuse2 fuse
+    
+# Set repository workspace
+WORKDIR /home/mf/turtlebot3_ws/src
+
+# Get TurtleBot3 manipulation packages
+RUN /bin/bash -c " git clone -b humble https://github.com/ROBOTIS-GIT/turtlebot3_manipulation.git \
+    && rm -rf turtlebot3_manipulation/turtlebot3_manipulation_gazebo"
+
+# Enable Keepout filter for navigation2 and remove unnecessary packages (only keep keepout_filter)
+RUN /bin/bash -c "git clone -b humble https://github.com/ros-navigation/navigation2_tutorials.git \
+    && cd navigation2_tutorials \
+    && rm -rf nav2_gps_waypoint_follower_demo \
+    && rm -rf nav2_gradient_costmap_plugin \
+    && rm -rf nav2_pure_pursuit_controller \
+    && rm -rf nav2_sms_behavior \
+    && rm -rf nav2_straightline_planner \
+    && rm -rf sam_bot_description"
+
+# Get BehaviorTree.ROS2 package
+RUN /bin/bash -c "git clone -b humble https://github.com/BehaviorTree/BehaviorTree.ROS2.git \
+    && rm -rf BehaviorTree.ROS2/btcpp_ros2_samples"
+
+# Build TurtleBot3 and dependency packages
+WORKDIR /home/mf/turtlebot3_ws
+USER $USERNAME
+RUN /bin/bash -c "source /opt/ros/humble/setup.bash \
+    && rosdep update --rosdistro=humble "
+USER root
+RUN /bin/bash -c "source /opt/ros/humble/setup.bash \
+    && rosdep install -y --from-paths src --ignore-src \
+    && colcon build --symlink-install"
+
+# Get Groot2
+WORKDIR /home/mf
+RUN apt install -y wget
+RUN /bin/bash -c "\
+    wget https://s3.us-west-1.amazonaws.com/download.behaviortree.dev/groot2_linux_installer/Groot2-v1.6.1-x86_64.AppImage \
+    && chmod +x Groot2-v1.6.1-x86_64.AppImage"
+
+
+ENV SHELL /bin/bash
+
+# ********************************************************
+# * Anything else you want to do like clean up goes here *
+# ********************************************************
+
+# [Optional] Set the default user. Omit if you want to keep the default as root.
+USER $USERNAME
+CMD ["/bin/bash"]
