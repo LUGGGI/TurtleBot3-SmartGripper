@@ -1,5 +1,4 @@
-# Base build stage
-FROM ros:humble as base
+FROM ros:humble
 ARG USERNAME=USERNAME
 ARG USER_UID=1000
 ARG USER_GID=$USER_UID
@@ -21,9 +20,6 @@ RUN groupadd --gid $USER_GID $USERNAME \
 RUN apt update && apt upgrade -y
 RUN apt install -y python3-pip
 
-
-# Main turtlebot build stage
-FROM base
 RUN apt update && apt upgrade -y
 
 RUN apt install -y ros-humble-cartographer \
