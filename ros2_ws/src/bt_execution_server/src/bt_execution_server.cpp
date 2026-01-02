@@ -81,12 +81,10 @@ int main(int argc, char ** argv)
 
   BT::BehaviorTreeFactory factory;
 
-  // get workspace root directory
-  std::string ws_root_dir = ament_index_cpp::get_package_share_directory("bt_execution_server");
-  ws_root_dir = ws_root_dir.substr(0, ws_root_dir.find("install"));
+  using namespace ament_index_cpp;
 
   // get path to tree
-  std::string tree_path = ws_root_dir + "src/behavior_trees/my_tree.xml";
+  std::string tree_path = get_package_share_directory("bt_execution_server") + "/behavior_trees/my_tree.xml";
   if (argc < 2) {
     RCLCPP_WARN(rclcpp::get_logger("rclcpp"), "No tree_path provided using default; (write it in "" after ros2 run bt_execution_server bt_execution_server)");
   }
@@ -98,40 +96,25 @@ int main(int argc, char ** argv)
   }
   RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Executing Behavior Tree from file: %s", tree_path.c_str());
 
-  // get path to plugins and tree
-  std::string scan2position_plugins_path = ws_root_dir + "install/scan2position/share/scan2position/bt_plugins/";
-  std::string arm_control_plugins_path = ws_root_dir + "install/open_manipulator_x_control/share/open_manipulator_x_control/bt_plugins/";
-  std::string sensor_fusion_plugins_path = ws_root_dir + "install/sensor_fusion/share/sensor_fusion/bt_plugins/";
-
-
   // register ROS nodes
   RosBTNode ros_bt_nodes[] = {
     RosBTNode(
-      scan2position_plugins_path + "libscan2position_plugin.so", 
-      "Scan2Position"),
-    RosBTNode(
-      scan2position_plugins_path + "libbt_publish_point_node_plugin.so", 
-      "PublishPoint"),
-    RosBTNode(
-      arm_control_plugins_path + "libopen_manipulator_x_control_plugin.so",
+      get_package_share_directory("open_manipulator_x_control") + "/bt_plugins/libopen_manipulator_x_control_plugin.so",
       "ArmControl"),
     RosBTNode(
-      arm_control_plugins_path + "libgripper_control_plugin.so",
+      get_package_share_directory("open_manipulator_x_control") + "/bt_plugins/libgripper_control_plugin.so",
       "GripperControl"),
     RosBTNode(
-      arm_control_plugins_path + "libbt_subscribe_point_node_plugin.so", 
+      get_package_share_directory("open_manipulator_x_control") + "/bt_plugins/libbt_subscribe_point_node_plugin.so", 
       "SubscribePoint"),
     RosBTNode(
-      sensor_fusion_plugins_path + "libsensor_fusion_plugin.so",
-      "SensorFusion"),
+      get_package_share_directory("get_workpiece_position_client") + "/bt_plugins/libget_workpiece_position_client_plugin.so",
+      "GetWorkpiecePositionClient"),
     RosBTNode(
-      sensor_fusion_plugins_path + "libbt_get_detection_boxes_srv_client_plugin.so", 
-      "GetDetectionBoxes", 10),
-    RosBTNode(
-      ws_root_dir + "install/navigation_ctrl/share/navigation_ctrl/bt_plugins/libnavigation_ctrl_plugin.so",
+      get_package_share_directory("navigation_ctrl") + "/bt_plugins/libnavigation_ctrl_plugin.so",
       "NavigationCtrl", 10),
     RosBTNode(
-      ws_root_dir + "install/logger_bt/share/logger_bt/bt_plugins/liblogger_bt_plugin.so",
+      get_package_share_directory("logger_bt") + "/bt_plugins/liblogger_bt_plugin.so",
       "LoggerBt")
   };
 

@@ -33,6 +33,10 @@ ament_target_dependencies(bt_execution_server ${dependencies})
 install(TARGETS bt_execution_server
   DESTINATION lib/${PROJECT_NAME})
 
+install(DIRECTORY behavior_trees
+  DESTINATION share/${PROJECT_NAME}
+)
+
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights
