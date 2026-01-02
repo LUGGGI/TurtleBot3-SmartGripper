@@ -6,19 +6,14 @@
         "dockerfile": "Dockerfile",
         "args": {
             "USERNAME": "mf"
-        }
+        },
+        "context": ".."
     },
     "workspaceFolder": "/home/mf/TurtleBot",
     "workspaceMount": "source=${localWorkspaceFolder},target=/home/mf/TurtleBot,type=bind",
     "customizations": {
         "vscode": {
             "extensions":[
-                "ms-vscode.cpptools",
-                "ms-vscode.cpptools-themes",
-                "twxs.cmake",
-                "ms-python.python",
-                "ranch-hand-robotics.rde-pack",
-                "streetsidesoftware.code-spell-checker"
             ]
         }
     },
@@ -28,8 +23,8 @@
     },
     "runArgs": [
         "--net=host",
-        "--pid=host",
-        "--ipc=host",
+        // "--pid=host",
+        // "--ipc=host",
         "-e", "DISPLAY=${env:DISPLAY}"
     ],
     "mounts": [
@@ -37,9 +32,7 @@
        "source=/dev/dri,target=/dev/dri,type=bind,consistency=cached"
     ],
     "onCreateCommand": 
-        "/bin/bash -c 'sudo chown -R $(whoami) /home/mf && echo \"source /home/mf/TurtleBot/setup.bash\" >> /home/mf/.bashrc && source /home/mf/.bashrc && ln -s /home/mf/TurtleBot/config/navigation2_minifactory.launch.py /home/mf/turtlebot3_ws/src/turtlebot3_manipulation/turtlebot3_manipulation_navigation2/launch/ && cd /home/mf/turtlebot3_ws && colcon build --symlink-install --packages-select nav2_costmap_filters_demo turtlebot3_manipulation_navigation2'",
-    "updateContentCommand": 
-        "/bin/bash -c 'source /home/mf/.bashrc && source /opt/ros/humble/setup.bash && source /home/mf/turtlebot3_ws/install/setup.bash && cd /home/mf/TurtleBot/ros2_ws && rosdep update --rosdistro=humble && rosdep install -y --from-paths src --skip-keys=\"behaviortree_ros2 turtlebot_interfaces btcpp_ros2_interfaces\" && colcon build --symlink-install'",
+        "/bin/bash -c 'sudo chown -R $(whoami) /home/mf'",
     "postCreateCommand": 
-        "/bin/bash -c 'sudo chown -R $(whoami) /home/mf && source /home/mf/.bashrc'"
+        "/bin/bash -c 'source /home/mf/.bashrc'"
 }

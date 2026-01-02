@@ -18,4 +18,4 @@ export TURTLEBOT3_MODEL=waffle_pi
  export LC_NUMERIC="en_US.UTF-8"
 
 # source custom workspace
-source "$HOME"/TurtleBot/ros2_ws/install/setup.bash
+source "$HOME"/ros2_ws/install/setup.bash

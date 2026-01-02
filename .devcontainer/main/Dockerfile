@@ -1,5 +1,5 @@
 FROM ros:humble
-ARG USERNAME=USERNAME
+ARG USERNAME=mf
 ARG USER_UID=1000
 ARG USER_GID=$USER_UID
 
@@ -18,29 +18,30 @@ RUN groupadd --gid $USER_GID $USERNAME \
 
 # Install deps
 RUN apt update && apt upgrade -y
-RUN apt install -y python3-pip
+RUN apt update && apt install -y \
+    python3-pip
 
-RUN apt update && apt upgrade -y
+RUN apt update && apt install -y \
+    ros-humble-cartographer ros-humble-cartographer-ros \
+    ros-humble-navigation2 ros-humble-nav2-bringup
 
-RUN apt install -y ros-humble-cartographer \
-    ros-humble-cartographer-ros
+RUN apt update && apt install -y \
+    python3-colcon-common-extensions
 
-RUN apt install -y ros-humble-navigation2 \
-    ros-humble-nav2-bringup
-
-RUN apt install -y python3-colcon-common-extensions
-
-RUN apt install -y ros-humble-dynamixel-sdk \
+RUN apt update && apt install -y \
+    ros-humble-dynamixel-sdk \
     ros-humble-ros2-control \
     ros-humble-ros2-controllers \
     ros-humble-gripper-controllers \
     ros-humble-moveit*
 
-RUN apt install -y ros-humble-rqt-image-view
+RUN apt update && apt install -y \
+    ros-humble-rqt-image-view
 
 # Able to run Groot2 as AppImage
-RUN apt install -y libfuse2 fuse
-    
+RUN apt update && apt install -y \
+    libfuse2 fuse
+
 # Set repository workspace
 WORKDIR /home/mf/turtlebot3_ws/src
 
@@ -74,18 +75,41 @@ RUN /bin/bash -c "source /opt/ros/humble/setup.bash \
 
 # Get Groot2
 WORKDIR /home/mf
-RUN apt install -y wget
+RUN apt update && apt install -y \
+    wget
 RUN /bin/bash -c "\
     wget https://s3.us-west-1.amazonaws.com/download.behaviortree.dev/groot2_linux_installer/Groot2-v1.6.1-x86_64.AppImage \
     && chmod +x Groot2-v1.6.1-x86_64.AppImage"
 
 
-ENV SHELL /bin/bash
+# Install project packages by temporarily copying the workspace and building to a separate install dir (/home/mf/ros2_ws/install)
+COPY ./ros2_ws /tmp/ros2_ws
+# get detection_interfaces from Workpiece Detector repo. Repo must be in root directory
+COPY ./WorkpieceDetector/ros2_ws/src/detection_interfaces /tmp/ros2_ws/src/detection_interfaces
+WORKDIR /tmp/ros2_ws
+# # Install dependencies
+USER $USERNAME
+RUN /bin/bash -c "source /opt/ros/humble/setup.bash \
+    && rosdep update --rosdistro=humble "
+USER root
+RUN /bin/bash -c "source /opt/ros/humble/setup.bash \
+    && rosdep install -y --from-paths src --ignore-src"
+# Build to separate install dir
+RUN /bin/bash -c "source /opt/ros/humble/setup.bash \
+    && colcon build --build-base /home/$USERNAME/ros2_ws/build --install-base /home/$USERNAME/ros2_ws/install"
+# Clean up
+RUN rm -rf /tmp/ros2_ws
 
-# ********************************************************
-# * Anything else you want to do like clean up goes here *
-# ********************************************************
+# Source the workspace
+COPY setup.bash /home/$USERNAME/setup.bash
+RUN echo "source /home/$USERNAME/setup.bash" >> /home/$USERNAME/.bashrc
+
+# Set default shell to bash
+ENV SHELL /bin/bash
+ENV USER=$USERNAME
 
 # [Optional] Set the default user. Omit if you want to keep the default as root.
+WORKDIR /home/$USERNAME
 USER $USERNAME
+
 CMD ["/bin/bash"]
