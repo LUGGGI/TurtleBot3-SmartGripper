@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.8)
-project(scan2position)
+project(get_workpiece_position_client)
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
@@ -7,19 +7,17 @@ endif()
 
 # set build options toggle with:
 # --cmake-args -DBUILD_NON_PLUGIN=ON
-option(BUILD_NON_PLUGIN "Build the non-plugin version" ON)
+option(BUILD_NON_PLUGIN "Build the non-plugin version" OFF)
 # --cmake-args -DBUILD_PLUGIN=OFF
 option(BUILD_PLUGIN "Build the plugin version" ON)
 
 set(dependencies
   rclcpp
-  sensor_msgs
+  rclcpp_action
   geometry_msgs
-  behaviortree_cpp
   behaviortree_ros2
-  turtlebot_interfaces
+  detection_interfaces
 )
-
 # find dependencies
 find_package(ament_cmake REQUIRED)
 foreach( dep ${dependencies} )
@@ -29,24 +27,15 @@ endforeach()
 # make plugin version
 if(BUILD_PLUGIN)
   # create the plugins
-  add_library(scan2position_plugin SHARED src/scan2position.cpp )
-  target_compile_definitions(scan2position_plugin PRIVATE  BT_PLUGIN_EXPORT )
-  target_compile_features(scan2position_plugin PUBLIC c_std_99 cxx_std_17)  # Require C99 and C++17
-  ament_target_dependencies(scan2position_plugin ${dependencies})
+  add_library(get_workpiece_position_client_plugin SHARED src/get_workpiece_position_client.cpp )
+  target_compile_definitions(get_workpiece_position_client_plugin PRIVATE  BT_PLUGIN_EXPORT )
+  target_compile_features(get_workpiece_position_client_plugin PUBLIC c_std_99 cxx_std_17)  # Require C99 and C++17
+  ament_target_dependencies(get_workpiece_position_client_plugin ${dependencies})
 
-  add_library(bt_publish_point_node_plugin SHARED src/bt_publish_point_node.cpp )
-  target_compile_definitions(bt_publish_point_node_plugin PRIVATE  BT_PLUGIN_EXPORT )
-  target_compile_features(bt_publish_point_node_plugin PUBLIC c_std_99 cxx_std_17)  # Require C99 and C++17
-  ament_target_dependencies(
-    bt_publish_point_node_plugin 
-    "turtlebot_interfaces"
-    "behaviortree_ros2"
-  )
 
   # install plugin for other packages to load
   install(TARGETS
-    scan2position_plugin
-    bt_publish_point_node_plugin
+    get_workpiece_position_client_plugin
     LIBRARY DESTINATION share/${PROJECT_NAME}/bt_plugins
     ARCHIVE DESTINATION share/${PROJECT_NAME}/bt_plugins
     RUNTIME DESTINATION share/${PROJECT_NAME}/bt_plugins
@@ -55,14 +44,14 @@ endif()
 
 # make non-plugin version
 if(BUILD_NON_PLUGIN)
-  add_executable(scan2position src/scan2position.cpp src/bt_publish_point_node.cpp)
-  target_include_directories(scan2position PUBLIC
+  add_executable(get_workpiece_position_client src/get_workpiece_position_client.cpp)
+  target_include_directories(get_workpiece_position_client PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>)
-  target_compile_features(scan2position PUBLIC c_std_99 cxx_std_17)  # Require C99 and C++17
-  ament_target_dependencies(scan2position ${dependencies})
+  target_compile_features(get_workpiece_position_client PUBLIC c_std_99 cxx_std_17)  # Require C99 and C++17
+  ament_target_dependencies(get_workpiece_position_client ${dependencies})
 
-  install(TARGETS scan2position
+  install(TARGETS get_workpiece_position_client
     DESTINATION lib/${PROJECT_NAME}
   )
 endif()
