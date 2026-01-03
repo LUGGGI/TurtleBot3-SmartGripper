@@ -7,7 +7,7 @@
         "args": {
             "USERNAME": "mf"
         },
-        "context": ".."
+        "context": "../.."
     },
     "workspaceFolder": "/home/mf/TurtleBot",
     "workspaceMount": "source=${localWorkspaceFolder},target=/home/mf/TurtleBot,type=bind",
@@ -25,7 +25,8 @@
         "--net=host",
         // "--pid=host",
         // "--ipc=host",
-        "-e", "DISPLAY=${env:DISPLAY}"
+        "-e", "DISPLAY=${env:DISPLAY}",
+        "--name", "turtlebot_main"
     ],
     "mounts": [
        "source=/tmp/.X11-unix,target=/tmp/.X11-unix,type=bind,consistency=cached",

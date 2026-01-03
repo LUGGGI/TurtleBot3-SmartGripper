@@ -83,22 +83,23 @@ RUN /bin/bash -c "\
 
 
 # Install project packages by temporarily copying the workspace and building to a separate install dir (/home/mf/ros2_ws/install)
-COPY ./ros2_ws /tmp/ros2_ws
+COPY ros2_ws /home/$USERNAME/TurtleBot/ros2_ws
 # get detection_interfaces from Workpiece Detector repo. Repo must be in root directory
-COPY ./WorkpieceDetector/ros2_ws/src/detection_interfaces /tmp/ros2_ws/src/detection_interfaces
-WORKDIR /tmp/ros2_ws
+COPY WorkpieceDetector/ros2_ws/src/detection_interfaces /home/$USERNAME/TurtleBot/ros2_ws/src/detection_interfaces
+WORKDIR /home/$USERNAME/TurtleBot/ros2_ws
 # # Install dependencies
 USER $USERNAME
 RUN /bin/bash -c "source /opt/ros/humble/setup.bash \
     && rosdep update --rosdistro=humble "
 USER root
 RUN /bin/bash -c "source /opt/ros/humble/setup.bash \
-    && rosdep install -y --from-paths src --ignore-src"
+    && rosdep install -y --from-paths src --ignore-src --skip-keys=behaviortree_ros2"
 # Build to separate install dir
 RUN /bin/bash -c "source /opt/ros/humble/setup.bash \
-    && colcon build --build-base /home/$USERNAME/ros2_ws/build --install-base /home/$USERNAME/ros2_ws/install"
+    && source /home/$USERNAME/turtlebot3_ws/install/setup.bash \
+    && colcon build --build-base /home/$USERNAME/ros2_ws/build --install-base /home/$USERNAME/ros2_ws/install  --executor sequential --packages-select detection_interfaces turtlebot_interfaces"
 # Clean up
-RUN rm -rf /tmp/ros2_ws
+RUN rm -rf /home/$USERNAME/TurtleBot
 
 # Source the workspace
 COPY setup.bash /home/$USERNAME/setup.bash
