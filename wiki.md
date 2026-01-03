@@ -151,6 +151,7 @@ view images
 ```bash
 ros2 run rqt_image_view rqt_image_view --ros-args --remap _image_transport:=compressed
 ```
+Image transport plugins must be installed `sudo apt install ros-humble-image-transport-plugins`
 
 enable or disable raw image publishing
 
@@ -195,6 +196,8 @@ For seeing detection images run rqt_image_view
 ```bash
 ros2 run rqt_image_view rqt_image_view --ros-args --remap _image_transport:=compressed
 ```
+Image transport plugins must be installed `sudo apt install ros-humble-image-transport-plugins`
+
 
 Groot2 (see behavior tree): Find executable under `~/Groot2/bin` open `~/TurtleBot/groot_turtlebot.btproj` and see in my_tree the MainTree
 
