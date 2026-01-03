@@ -37,5 +37,9 @@
         <Action ID="NavCmdWaitUntilNav2Active">
             <input_port name="timeout" type="int" default="10">The time to wait for the navigation2 to become active in seconds</input_port>
         </Action>
+        <Action ID="QueueDouble">
+            <output_port name="value" type="double"/>
+            <input_port name="queue" type="std::string_view">The queue of values to output, will loop through the values</input_port>
+        </Action>
     </TreeNodesModel>
 </root>

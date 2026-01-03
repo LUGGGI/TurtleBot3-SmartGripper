@@ -1,0 +1,8 @@
+<root BTCPP_format="4">
+    <TreeNodesModel>
+        <Action ID="GetWorkpiecePositionClient">
+            <input_port name="product_color" type="std::string">The color of the product to select</input_port>
+            <output_port name="product_point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The positions of the selected product</output_port>
+        </Action>
+    </TreeNodesModel>
+</root>

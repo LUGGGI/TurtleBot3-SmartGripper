@@ -3,11 +3,14 @@
 
 #include "behaviortree_ros2/plugins.hpp"
 
+#include "geometry_msgs/msg/point.hpp"
+
 // let's define these, for brevity
 using Action = detection_interfaces::action::GetWorkpiecePosition;
 using GoalHandleAction = rclcpp_action::ServerGoalHandle<Action>;
 
 using namespace BT;
+using Point = geometry_msgs::msg::Point;
 
 class GetWorkpiecePositionClient: public RosActionNode<Action>
 {
@@ -50,12 +53,12 @@ public:
     }
     // Print point
     std::stringstream ss;
-    ss << "Received product point: x=" << wr.result->product_point.x
-        << ", y=" << wr.result->product_point.y
-        << ", z=" << wr.result->product_point.z;
+    ss << "Received product point: x=" << wr.result->position.x
+        << ", y=" << wr.result->position.y
+        << ", z=" << wr.result->position.z;
     RCLCPP_INFO(logger(), ss.str().c_str());
     // set output
-    setOutput("product_point", wr.result->product_point);
+    setOutput("product_point", wr.result->position);
     return NodeStatus::SUCCESS;
   }
 
@@ -79,6 +82,7 @@ public:
   // The Cancel request will be send automatically to the server.
   NodeStatus onFeedback(const std::shared_ptr<const Feedback> feedback)
   {
+    (void) feedback;
     RCLCPP_INFO(logger(), "Feedback received");
     return NodeStatus::RUNNING;
   }

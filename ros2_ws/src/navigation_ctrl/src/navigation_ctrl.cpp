@@ -534,6 +534,59 @@ class NavCmdKeepoutToggle : public BT::RosServiceNode<std_srvs::srv::SetBool>
     bool enable_;
 };
 
+
+template <typename T>
+class QueueValues : public BT::SyncActionNode
+{
+  public:
+    QueueValues(const std::string& name, const BT::NodeConfiguration& config)
+    : BT::SyncActionNode(name, config)
+    {
+      auto raw_port = getRawPortValue("queue");
+      if(!isBlackboardPointer(raw_port)){
+        convertFromString(raw_port);
+      } else {
+        auto expected = getInput<BT::StringView>("queue");
+        if (!expected) {
+          throw BT::RuntimeError("The queue port must be a static string. Error: ", expected.error());
+        }
+        convertFromString(BT::StringView(expected.value()));
+      }
+    }
+
+    static BT::PortsList providedPorts()
+    {
+      return {
+        BT::InputPort<BT::StringView>("queue", "The queue of values to output, will loop through the values"),
+        BT::OutputPort<T>("value")
+      };
+    }
+
+    BT::NodeStatus tick() override
+    {
+      if(current_queue_.empty()){
+        current_queue_ = static_queue_;
+      }
+      
+      setOutput("value", current_queue_.back());
+      current_queue_.pop_back();
+      return BT::NodeStatus::SUCCESS;
+    }
+  private:
+    std::vector<T> current_queue_;
+    std::vector<T> static_queue_;
+
+    void convertFromString(BT::StringView str)
+    {
+      auto parts = BT::splitString(str, ';');
+      for(const BT::StringView& part : parts)
+      {
+        static_queue_.push_back(BT::convertFromString<T>(part));
+      }
+    }
+};
+
+
 /// @brief Register custom nodes with the BehaviorTreeFactory
 void registerNavCmdNodes(BT::BehaviorTreeFactory& factory, const BT::RosNodeParams& params)
 {
@@ -545,6 +598,7 @@ void registerNavCmdNodes(BT::BehaviorTreeFactory& factory, const BT::RosNodePara
   factory.registerNodeType<NavCmdTurn>("NavCmdTurn", params);
   factory.registerNodeType<NavCmdGetMoveToPoint>("NavCmdGetMoveToPoint", params);
   factory.registerNodeType<NavCmdKeepoutToggle>("NavCmdKeepoutToggle", params);
+  factory.registerNodeType<QueueValues<double>>("QueueDouble");
 }
 
 // create plugins that can be loaded at run-time

@@ -1,14 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <root BTCPP_format="4" project_name="Project">
     <include path="ros2_ws/src/behavior_trees/move_arm_tree.xml"/>
-    <include path="ros2_ws/src/behavior_trees/my_tree.xml"/>
-    <include path="ros2_ws/src/behavior_trees/scan2position_tree.xml"/>
-    <include path="ros2_ws/src/behavior_trees/sensor_fusion_tree.xml"/>
-    <include path="ros2_ws/src/logger_bt/src/bt_logger_models.xml"/>
+    <include path="ros2_ws/src/bt_execution_server/behavior_trees/my_tree.xml"/>
+    <include path="ros2_ws/src/get_workpiece_position_client/src/bt_get_workpiece_position_client_models.xml"/>
     <include path="ros2_ws/src/navigation_ctrl/src/bt_navigation_ctrl_models.xml"/>
     <include path="ros2_ws/src/open_manipulator_x_control/src/bt_arm_control_models.xml"/>
-    <include path="ros2_ws/src/scan2position/src/bt_scan2position_models.xml"/>
-    <include path="ros2_ws/src/sensor_fusion/src/bt_sensor_fusion_models.xml"/>
     <!-- Description of Node Models (used by Groot) -->
     <TreeNodesModel>
         <Condition ID="ArmIsPositionReachable">
@@ -33,6 +29,10 @@
             <input_port name="product_color" default="{product_color}">The product color to search for</input_port>
             <output_port name="product_position" default="{product_position}">The position of the detected product</output_port>
         </SubTree>
+        <Action ID="GetWorkpiecePositionClient">
+            <input_port name="product_color" type="std::string">The color of the product to select</input_port>
+            <output_port name="product_point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The positions of the selected product</output_port>
+        </Action>
         <SubTree ID="GoToArmReach" editable="true">
             <input_port name="product_color" default="{product_color}">The product color to search for</input_port>
         </SubTree>
@@ -101,20 +101,6 @@
         <Action ID="QueueDouble">
             <output_port name="value" type="double"/>
             <input_port name="queue" type="std::string_view">The queue of values to output, will loop through the values</input_port>
-        </Action>
-        <Action ID="SFCombineProductPositionData">
-            <input_port name="product_positions" type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The positions of the detected products</input_port>
-            <input_port name="detection_boxes" type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The detection boxes of the detected products</input_port>
-            <input_port name="product_color" type="std::string">The color of the product to select</input_port>
-            <output_port name="product_point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The positions of the selected product</output_port>
-        </Action>
-        <Action ID="SFDetectionBoxesClient">
-            <output_port name="detection_boxes" type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The received detection boxes</output_port>
-        </Action>
-        <Action ID="Scan2Position">
-            <output_port name="product_positions" type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The median position of the detected products</output_port>
-            <input_port name="detection_height" type="float">The value of z where the products are detected</input_port>
-            <input_port name="number_of_samples" type="unsigned long">The number of samples to process before returning their median</input_port>
         </Action>
         <Condition ID="SubscribePoint">
             <output_port name="point" type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The point that was received from the topic</output_port>

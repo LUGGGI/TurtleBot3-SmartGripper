@@ -25,10 +25,8 @@
       <Script code="turn_num := 0"/>
       <RetryUntilSuccessful num_attempts="11">
         <Fallback>
-          <SubTree ID="GetProductPosition"
-                   product_color="{product_color}"
-                   product_position="{product_position}"
-                   _autoremap="false"/>
+          <GetWorkpiecePositionClient product_color="{product_color}"
+                                      product_point="{product_position}"/>
           <ForceFailure>
             <Sequence>
               <QueueDouble value="{turn_yaw}"
@@ -48,25 +46,6 @@
         </Fallback>
       </RetryUntilSuccessful>
     </Sequence>
-  </BehaviorTree>
-
-  <BehaviorTree ID="GetProductPosition">
-    <RetryUntilSuccessful num_attempts="2">
-      <Sequence>
-        <ParallelAll max_failures="1">
-          <Scan2Position product_positions="{product_postitions}"
-                         detection_height="0.18"
-                         number_of_samples="10"/>
-          <RetryUntilSuccessful num_attempts="3">
-            <SFDetectionBoxesClient detection_boxes="{detection_boxes}"/>
-          </RetryUntilSuccessful>
-        </ParallelAll>
-        <SFCombineProductPositionData product_positions="{product_postitions}"
-                                      detection_boxes="{detection_boxes}"
-                                      product_color="{product_color}"
-                                      product_point="{product_position}"/>
-      </Sequence>
-    </RetryUntilSuccessful>
   </BehaviorTree>
 
   <BehaviorTree ID="GoToArmReach">
@@ -185,8 +164,8 @@
         </RetryUntilSuccessful>
       </Fallback>
       <ForceSuccess _skipIf="true">
-        <SFDetectionBoxesClient name="LoadModel"
-                                detection_boxes="{load_model}"/>
+        <GetWorkpiecePositionClient product_color="BLUE"
+                                    product_point="{init_detection}"/>
       </ForceSuccess>
     </ParallelAll>
   </BehaviorTree>
@@ -250,10 +229,8 @@
 
   <BehaviorTree ID="PickProduct">
     <Sequence>
-      <SubTree ID="GetProductPosition"
-               product_color="{product_color}"
-               product_position="{product_position}"
-               _autoremap="false"/>
+      <GetWorkpiecePositionClient product_color="{product_color}"
+                                  product_point="{product_position}"/>
       <ParallelAll max_failures="1">
         <MoveArmToPosition goal_point="{product_position}"/>
         <GripperOpen/>
@@ -265,11 +242,8 @@
 
   <BehaviorTree ID="PlaceProduct">
     <Sequence>
-      <SubTree ID="GetProductPosition"
-               name="GetPedestalPosition"
-               product_color="BLUE"
-               product_position="{pedestal_position}"
-               _autoremap="false"/>
+      <GetWorkpiecePositionClient product_color="BLUE"
+                                  product_point="{pedestal_position}"/>
       <MoveArmToPosition goal_point="{pedestal_position}"/>
       <GripperOpen/>
       <MoveArmToHome/>
@@ -361,13 +335,12 @@
       <output_port name="product_position"
                    default="{product_position}">The position of the detected product</output_port>
     </SubTree>
-    <SubTree ID="GetProductPosition"
-             editable="true">
+    <Action ID="GetWorkpiecePositionClient">
       <input_port name="product_color"
-                  default="{product_color}">The product color to search for</input_port>
-      <output_port name="product_position"
-                   default="{product_position}">The position of the detected product</output_port>
-    </SubTree>
+                  type="std::string">The color of the product to select</input_port>
+      <output_port name="product_point"
+                   type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The positions of the selected product</output_port>
+    </Action>
     <SubTree ID="GoToArmReach"
              editable="true">
       <input_port name="product_color"
@@ -482,28 +455,6 @@
                    type="double"/>
       <input_port name="queue"
                   type="std::string_view">The queue of values to output, will loop through the values</input_port>
-    </Action>
-    <Action ID="SFCombineProductPositionData">
-      <input_port name="product_positions"
-                  type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The positions of the detected products</input_port>
-      <input_port name="detection_boxes"
-                  type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The detection boxes of the detected products</input_port>
-      <input_port name="product_color"
-                  type="std::string">The color of the product to select</input_port>
-      <output_port name="product_point"
-                   type="geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;">The positions of the selected product</output_port>
-    </Action>
-    <Action ID="SFDetectionBoxesClient">
-      <output_port name="detection_boxes"
-                   type="turtlebot_interfaces::msg::DetectionBoxes_&lt;std::allocator&lt;void&gt; &gt;">The received detection boxes</output_port>
-    </Action>
-    <Action ID="Scan2Position">
-      <output_port name="product_positions"
-                   type="turtlebot_interfaces::msg::ProductPositions_&lt;std::allocator&lt;void&gt; &gt;">The median position of the detected products</output_port>
-      <input_port name="detection_height"
-                  type="float">The value of z where the products are detected</input_port>
-      <input_port name="number_of_samples"
-                  type="unsigned long">The number of samples to process before returning their median</input_port>
     </Action>
   </TreeNodesModel>
 
