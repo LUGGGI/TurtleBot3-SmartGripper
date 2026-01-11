@@ -97,7 +97,7 @@ RUN /bin/bash -c "source /opt/ros/humble/setup.bash \
 # Build to separate install dir
 RUN /bin/bash -c "source /opt/ros/humble/setup.bash \
     && source /home/$USERNAME/turtlebot3_ws/install/setup.bash \
-    && colcon build --build-base /home/$USERNAME/ros2_ws/build --install-base /home/$USERNAME/ros2_ws/install  --executor sequential --packages-select detection_interfaces turtlebot_interfaces"
+    && colcon build --build-base /home/$USERNAME/ros2_ws/build --install-base /home/$USERNAME/ros2_ws/install --executor sequential"
 # Clean up
 RUN rm -rf /home/$USERNAME/TurtleBot
 
