@@ -1,38 +1,5 @@
 # Setup
 
-* Chose a ROS version (Kinetic, Noetic, Humble etc.) and follow PC setup in [guide](https://emanual.robotis.com/docs/en/platform/turtlebot3/quick-start/)
-
-## Camera
-
-Publish as a ros topic: [Tutorial](https://www.youtube.com/watch?v=va7o7wzhEE4)
-
-Install picam2: [Tutorial](https://github.com/raspberrypi/picamera2/issues/563)
-
-## Enable Keepout filters:
-
-[Tutorial](https://docs.nav2.org/tutorials/docs/navigation2_with_keepout_filter.html)
-
-Clone and build the [nav2_costmap_filters_demo](https://github.com/ros-navigation/navigation2_tutorials/tree/rolling/nav2_costmap_filters_demo "nav2_costmap_filters_demo") from the **[navigation2_tutorials](https://github.com/ros-navigation/navigation2_tutorials)** package to get filter publisher and params
-
-```bash
-cd ~/turtlebot3_ws/src/; git clone -b humble https://github.com/ros-navigation/navigation2_tutorials.git
-cd ~/turtlebot3_ws/; colcon build --symlink-install --packages-select nav2_costmap_filters_demo --executor sequential
-```
-
-add a sybolic link to the configured launch file to the `turtlebot3_manipulation_navigation2` package and recompile it
-
-```bash
-ln -s ~/TurtleBot/config/navigation2_minifactory.launch.py ~/turtlebot3_ws/src/turtlebot3_manipulation/turtlebot3_manipulation_navigation2/launch/
-```
-
-## Get custom manipulation config
-
-add a sybolic link to the configured launch file to the `turtlebot3_manipulation_moveit_config` package and recompile it
-
-```bash
-ln -s ~/TurtleBot/config/move_group_minifactory.launch.py ~/turtlebot3_ws/src/turtlebot3_manipulation/turtlebot3_manipulation_moveit_config/launch/
-```
-
 ## Install autorun for nodes
 
 The service files for that can be found in the services folder. To install them run the `install_services.sh ` script (in the scripts folder) from the repository base (`TurtleBot/`)
@@ -138,26 +105,6 @@ without rziv and specialized config:
 
 ```bash
 ros2 launch turtlebot3_manipulation_moveit_config move_group_minifactory.launch.py
-```
-
-## Object detection and Image publishing
-
-```bash
-ros2 run yolo11_detector yolo11_detector
-```
-
-view images
-
-```bash
-ros2 run rqt_image_view rqt_image_view --ros-args --remap _image_transport:=compressed
-```
-Image transport plugins must be installed `sudo apt install ros-humble-image-transport-plugins`
-
-enable or disable raw image publishing
-
-```bash
-ros2 service call /image_raw_pub/control std_srvs/srv/SetBool "{data: true}"
-ros2 service call /image_raw_pub/control std_srvs/srv/SetBool "{data: false}"
 ```
 
 ## Program (Behavior Tree Executor)
